@@ -97,9 +97,10 @@ class HomePageDataService:
         current_team = get_current_team_context(member_id)
         team_members = get_team_members(current_team['id'])
         team_coaches = get_team_coaches(current_team['id'])
-        all_members_of_team = [str(tm.get('member_id')) for tm in team_members] + [str(tc.get('coach_id')) for tc in team_coaches]
+        # all_members_of_team = [str(tm.get('member_id')) for tm in team_members] + [str(tc.get('coach_id')) for tc in team_coaches]
         current_member_id_str = str(member_id)
-        team_member_filter_func = lambda m_id: str(m_id) in all_members_of_team
+        def is_event_for_team(ev):
+            return str(ev.get('metadata', {}).get('team', '')) == current_team['id']
 
         cal = get_calendar_service()
         # Only query around the active dashboard horizon: today + near future.
@@ -111,7 +112,7 @@ class HomePageDataService:
         scheduled_calendar_events, _ = cal.get_dates_and_events_stream(
             date_min=start_date,
             date_max=end_date,
-            filter_by_member_id_func=team_member_filter_func,
+            filter_events_func=is_event_for_team,
         )
 
         local_tz = pytz.timezone('US/Eastern')

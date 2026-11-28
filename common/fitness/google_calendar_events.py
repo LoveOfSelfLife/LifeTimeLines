@@ -109,7 +109,7 @@ class GoogleCalendarService (AbstractCalendarService):
                 if part.startswith('BYDAY='):
                     byday = [day for day in part.split('=', 1)[1].split(',') if day]
 
-        metadata = extract_id_and_status(event.get('description', '') or '')
+        metadata = extract_metadata_tags(event.get('description', '') or '')
         return {
             'start_date': start_dt.date().strftime('%Y-%m-%d'),
             'time': start_dt.time().strftime('%H:%M'),
@@ -142,74 +142,8 @@ class GoogleCalendarService (AbstractCalendarService):
             event['recurrence'] = recurrence
         return event
         
-    # def get_scheduled_events(self, date_min:str=None, date_max:str=None):
-    #     """
-    #     result should have at least this structure:
-    #             [
-    #                 {"id": str(uuid.uuid4()), "user": "Alice", "datetime": datetime(2025, 6, 11, 6, 0)},
-    #                 {"id": str(uuid.uuid4()), "user": "Bob",   "datetime": datetime(2025, 6, 11, 7, 30)},
-    #                 {"id": str(uuid.uuid4()), "user": "Carol", "datetime": datetime(2025, 6, 12, 18, 0)},
-    #             ]
- 
-    #     """        
-    #     events = self._get_events(date_min=date_min, date_max=date_max)
-    #     sorted_events = sorted(events, key=lambda x: x['start'].get('dateTime', x['start'].get('date')))
-    #     events_list = []
-    #     date_cursor = event_date_dt = datetime.fromisoformat(date_min).date()
-    #     end_date = datetime.fromisoformat(date_max).date()
 
-    #     for event in sorted_events:
-    #         event_date_dt = get_date_of_event(event)
-    #         event_date = event['start'].get('dateTime', event['start'].get('date'))
-    #         event_date_dt = datetime.fromisoformat(event_date).date()
-    #         event_time = event['start'].get('dateTime', event['start'].get('date'))
-    #         event_time = datetime.fromisoformat(event_time).time()
-    #         event_display_time = event_time.strftime("%I:%M %p")
-    #         event_time = event_time.strftime("%H:%M")
-    #         event_day_of_week = event_date_dt.strftime("%a")
-    #         event_month = event_date_dt.strftime("%B")
-    #         event_month_day = event_date_dt.strftime("%d")
-    #         event_month_day = int(event_month_day)
-    #         event_date = event_date_dt.strftime("%Y-%m-%d")
-    #         # display date as month name and day of month
-    #         event_display_date = event_date_dt.strftime("%B %d")
-    #         event_summary = event.get('summary', '')
-    #         event_id = event.get('id', '')
-    #         event_type = 'event'
-    #         event_metadata = event.get('description', '')
-    #         # if the event has a description, we can extract the member id and created by id from it
-    #         metadata = extract_id_and_status(event_metadata)
-    #         event['member_id'] = metadata.get('id', '')
-    #         event['event_status'] = metadata.get('status', '')
-    #         event['member_name'] = metadata.get('name', '')
-    #         event_datetime_dt = datetime.fromisoformat(event['start'].get('dateTime'))
-    #         # if the event status is done, then we know the workout is completed
-    #         # reflect that in the summmary
-    #         if event['event_status'] == 'done':
-    #             event_summary = f"{event_summary} (Done)"
-                
-    #         event_dict = {
-    #             'id': event_id,
-    #             "datetime": event_datetime_dt,
-    #             "user": event_summary,                
-    #             'type': event_type,
-    #             'date': event_date_dt,
-    #             'display_date': event_display_date,
-    #             'dayOfWeek': event_day_of_week,
-    #             'month': event_month,
-    #             'monthDay': event_month_day,
-    #             'time': event_time,
-    #             'display_time': event_display_time,
-    #             'member_id': metadata.get('id', ''),
-    #             'status': metadata.get('status', ''),
-    #             'name': metadata.get('name', ''),
-    #             'summary': event_summary
-    #         }
-    #         events_list.append(event_dict)
-    #     return events_list
-
-
-    def get_dates_and_events_stream(self, date_min:str=None, date_max:str=None, filter_by_member_id_func=None):
+    def get_dates_and_events_stream(self, date_min:str=None, date_max:str=None, filter_events_func=None):
         """
         will return a list of json ojbects of two types, date and event
         date objects will starte at date_min and end at date_max
@@ -391,7 +325,8 @@ class GoogleCalendarService (AbstractCalendarService):
             event_metadata = event.get('description', '')
             recurring_event_id = event.get('recurringEventId', None)
             # if the event has a description, we can extract the member id and created by id from it
-            metadata = extract_id_and_status(event_metadata)
+            metadata = extract_metadata_tags(event_metadata)
+            event['metadata'] = metadata
             event['member_id'] = metadata.get('id', '')
             event['event_status'] = metadata.get('status', '')
             event['member_name'] = metadata.get('name', '')
@@ -403,7 +338,7 @@ class GoogleCalendarService (AbstractCalendarService):
 
             # if filter_by_member_id_func is provided, we will use it to filter the events by member id.  
             # if the function returns false for the member id of the event, then we will skip that event and not include it in the output stream
-            if filter_by_member_id_func and not filter_by_member_id_func(event['member_id']):
+            if filter_events_func and not filter_events_func(event):
                 continue                
 
             event_dict = {
@@ -565,13 +500,9 @@ class GoogleCalendarService (AbstractCalendarService):
                 logger.warning(f"Event with ID {event_id} not found.")
                 return False
             # merge into existing metadata so unrelated tags (e.g. #confirmstatus) are preserved
-            metadata = extract_id_and_status(event.get('description', ''))
-            event['description'] = _build_event_metadata_string(
-                id=metadata.get('id', ''),
-                status=status,
-                name=name or metadata.get('name', ''),
-                confirmstatus=metadata.get('confirmstatus', ''),
-            )
+            metadata_tags = extract_metadata_tags(event.get('description', ''))
+            metadata_tags['status'] = status
+            event['description'] = encode_metadata_tags(metadata_tags)
             try:
                 event = self.service.events().update(calendarId=self.calendar_id, eventId=event_id, body=event).execute()
                 logger.info("Calendar event updated")
@@ -600,13 +531,9 @@ class GoogleCalendarService (AbstractCalendarService):
             if not event:
                 logger.warning(f"Event with ID {event_id} not found.")
                 return
-            metadata = extract_id_and_status(event.get('description', ''))
-            event['description'] = _build_event_metadata_string(
-                id=metadata.get('id', ''),
-                status=metadata.get('status', ''),
-                name=metadata.get('name', ''),
-                confirmstatus=confirmstatus,
-            )        
+            metadata_tags = extract_metadata_tags(event.get('description', ''))
+            metadata_tags['confirmstatus'] = confirmstatus
+            event['description'] = encode_metadata_tags(metadata_tags)
             try:
                 event = self.service.events().update(calendarId=self.calendar_id, eventId=event_id, body=event).execute()
                 logger.info("Calendar event updated")
@@ -620,36 +547,23 @@ class GoogleCalendarService (AbstractCalendarService):
                     return False
                 sleep(0.25)  # wait for quarter of a second before retrying
 
-def _build_event_metadata_string(id=None, status=None, name=None, confirmstatus=None):
-    """Rebuilds the '#tag=value' description string, merging only the provided fields."""
-    lines = []
-    if id:
-        lines.append(f"#id={id}")
-    if status:
-        lines.append(f"#status={status}")
-    if name:
-        lines.append(f"#name={name}")
-    if confirmstatus:
-        lines.append(f"#confirmstatus={confirmstatus}")
-    return "\n".join(lines)
 
-
-def extract_id_and_status(s):
+# the extract_id_and_status method will accept a metadata_string that contains lines separated by newlines, each in the format '#tag=value'
+# this method is hard-coded to extract id, status, name, and confirmstatus tags from the metadata string
+# and then it returns a dictionary with the tags and extracted values
+# 
+# would like to create a more general method called extract_metadata_tags that can extract any tag from the metadata string, not just id, status, name, and confirmstatus
+def extract_metadata_tags(metadata_string):
     import re
-    # Use regex to find id, status, name and confirmstatus, allowing for newlines
-    id_match = re.search(r'#id=([^\n#]+)', s)
-    status_match = re.search(r'#status=([^\n#]+)', s)
-    name_match = re.search(r'#name=([^\n#]+)', s)
-    confirmstatus_match = re.search(r'#confirmstatus=([^\n#]+)', s)
-
-    # Extract the values or return None if not found
-    id_value = id_match.group(1) if id_match else None
-    status_value = status_match.group(1) if status_match else None
-    name_value = name_match.group(1) if name_match else None
-    confirmstatus_value = confirmstatus_match.group(1) if confirmstatus_match else None
-    # print(f"Extracted: id={id_value}, status={status_value}, name={name_value}, confirmstatus={confirmstatus_value}")
-    return { "id": id_value, "status": status_value, "name": name_value, "confirmstatus": confirmstatus_value }
-
+    tags = {}
+    matches = re.findall(r'#([^=]+)=([^\n#]+)', metadata_string)
+    for tag, value in matches:
+        tags[tag] = value
+    return tags
+def encode_metadata_tags(tags):
+    """Encodes a dictionary of tags into a '#tag=value' metadata string."""
+    lines = [f"#{tag}={value}" for tag, value in tags.items()]
+    return "\n".join(lines)
 
 def get_date_of_event(event):
     event_date = event['start'].get('dateTime', event['start'].get('date'))

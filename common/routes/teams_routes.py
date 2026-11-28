@@ -117,7 +117,7 @@ def create_team(context=None):
     if request.method == 'POST':
 
         team_data = {
-            'id': generate_id('tem'),
+            'id': generate_id('team'),
             'name': request.form.get('name'),
             'location': request.form.get('location', ''),
             'description': request.form.get('description', ''),

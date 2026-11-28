@@ -1,6 +1,6 @@
 class AbstractCalendarService:
 
-    def get_dates_and_events_stream(self, date_min:str, date_max:str, filter_by_member_id_func):
+    def get_dates_and_events_stream(self, date_min:str, date_max:str, filter_events_func):
         raise NotImplementedError("Subclasses must implement this method")
 
     def add_workout_event(self, member_short_name: str, event_date: str, event_time: str, location: str, metadata: str):
