@@ -2,6 +2,7 @@ import json
 from flask import abort, make_response, render_template, request
 from common.blueprint import create_blueprint
 from common.coach_team_entity import get_team_coaches
+from common.fitness.google_calendar_events import encode_metadata_tags, extract_metadata_tags
 from common.template_renderer import hx_render_template
 from common.member_entity import get_member_id_from_user_context, get_user_profile
 from common.member_team_entity import get_team_members
@@ -97,11 +98,11 @@ def schedule_by_time_slots(context = None):
     start_date = today.strftime("%Y-%m-%d")
     end_date = (today + timedelta(days=14)).strftime("%Y-%m-%d")
     current_team = get_current_team_context(member_id)        
-    team_members = get_team_members(current_team['id'])
-    team_coaches = get_team_coaches(current_team['id'])
-    all_members_of_team = [tm.get('member_id') for tm in team_members] + [tc.get('coach_id') for tc in team_coaches]         
-    team_member_filter_func = lambda m_id: any(tm_id == m_id for tm_id in all_members_of_team)
-    events, _ = cal.get_dates_and_events_stream(date_min=start_date, date_max=end_date, filter_by_member_id_func=team_member_filter_func)
+    # team_members = get_team_members(current_team['id'])
+    # team_coaches = get_team_coaches(current_team['id'])
+    def is_event_for_team(ev):
+        return ev.get('metadata', {}).get('team', None) == current_team['id']
+    events, _ = cal.get_dates_and_events_stream(date_min=start_date, date_max=end_date, filter_events_func=is_event_for_team)
     
     # Get user profiles for all members in the events
     user_profiles = {}
@@ -191,11 +192,15 @@ def create_new_event(context=None):
             abort(404)
 
         event['assigned_to_member_id'] = assigned_member_id
-
+        current_team = get_current_team_context(member_id)
         if date and time:
             # update the event in the back-end store
-            # event_meta = f"#member_id:{appt_member_id}\n#created_by:{member_id}"
-            event_meta = f"#id={assigned_member_id}\n#created_by={member_id}"
+            event_tags = {
+                "id": assigned_member_id,
+                "created_by": member_id,
+                "team": current_team['id'] 
+            }
+            event_meta = encode_metadata_tags(event_tags)
             calendar_service.add_workout_event(member_short_name=member_short_name, 
                                                event_date=date, event_time=time,
                                                location="YMCA", metadata=event_meta)
@@ -245,6 +250,7 @@ def recurring_action_choice(context=None):
 def create_recurring_event(context=None):
     calendar_service = get_calendar_service()
     member_id = get_member_id_from_user_context(context)
+    current_team = get_current_team_context(member_id)
     role_context = get_member_role_context(member_id)
     accessible_members = get_accessible_members_for_context(member_id)
     accessible_member_ids = {str(m.get('id')) for m in accessible_members if m and m.get('id')}
@@ -334,7 +340,13 @@ def create_recurring_event(context=None):
                 )
 
             byday = ",".join(selected_days)
-            event_meta = f"#id={assigned_member_id}\n#created_by={member_id}"
+            # event_meta = f"#id={assigned_member_id}\n#created_by={member_id}"
+            event_tags = {
+                "id": assigned_member_id,
+                "created_by": member_id,
+                "team": current_team['id'] 
+            }
+            event_meta = encode_metadata_tags(event_tags)            
             calendar_service.add_recurring_workout_event(
                 member_short_name=member_short_name,
                 event_date=first_occurrence_date.strftime("%Y-%m-%d"),
@@ -391,12 +403,17 @@ def edit_event(context):
         event_id = request.form.get('id')
         date = request.form.get('date')
         time = request.form.get('time')
-        event_meta = f"#{member_id}"
+        current_team = get_current_team_context(member_id)
         if date and time:
             # update the event in the back-end store
             calendar_service = get_calendar_service()    
             # calendar_service.update_workout_event(id, date, time, member_id)
-            event_meta = f"#id={member_id}"            
+            event_tags = {
+                "id": member_id,
+                "created_by": member_id,
+                "team": current_team['id'] 
+            }
+            event_meta = encode_metadata_tags(event_tags)             
             calendar_service.update_workout_event(event_id, member_short_name=member_short_name, 
                                                   event_date=date, event_time=time,
                                                   location="YMCA", metadata=event_meta)
@@ -515,7 +532,13 @@ def edit_recurring_event(context=None):
         )
 
     byday = ",".join(selected_days)
-    event_meta = f"#id={assigned_member_id}\n#created_by={member_id}"
+    current_team = get_current_team_context(assigned_member_id)
+    event_tags = {
+        "id": assigned_member_id,
+        "created_by": member_id,
+        "team": current_team['id'] 
+    }
+    event_meta = encode_metadata_tags(event_tags) 
     calendar_service.update_recurring_workout_event(
         recurring_event_id=recurring_event_id,
         member_short_name=member_short_name,
@@ -551,24 +574,10 @@ def set_event_status(context, event_id, status):
         time = event.get('start', {}).get('dateTime', None)
 
     event_meta = event.get('description', None)
-    # event_meta is a string that contains metadata about the event
-    # it can be empty, or it main contain details of the member id, such as this:  f"#id={member_id}"
-    # or it may contain status information, such as this:  f"#status=cancelled"
-    # or it may contain both
-    # what this will do is update the status of the event, without removing the existing metadata, just update the status
-    if not event_meta:
-        event_meta = f"#status={status}"
-    else:
-        # if the event_meta already contains a status, we will replace it with the new status
-        if "#status=" in event_meta:
-            event_meta = event_meta.split("#status=")[0] + f"#status={status}"
-        else:
-            # if it does not contain a status, we will just append the new status
-            # check if the event_meta ends with a newline, if it does, we will append the status
-            if event_meta.endswith('\n') or event_meta.endswith('\r'):
-                event_meta = event_meta + f"#status={status}"
-            else:
-                event_meta = event_meta + f"\n#status={status}"
+
+    event_tags = extract_metadata_tags(event_meta) if event_meta else {}
+    event_tags['status'] = status
+    event_meta = encode_metadata_tags(event_tags)
 
     calendar_service.update_workout_event(event_id, member_short_name=member_short_name, 
                                             event_date=date, event_time=time,
