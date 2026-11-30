@@ -218,8 +218,7 @@ def generic_entity_filter(entities, filter_term, member_id=None, favorite_entity
             filtered_entities.append(entity)
     return filtered_entities
 
-
-def get_filtered_entities(entity_name, filter_term=None, partition_key=None, sort_by='name', sort_key_fn=None, sort_ascending=True, member_id=None):
+def _get_entities(entity_name, partition_key):
     global entity_store_cache_dict
 
     entity_type = get_entity_obj_from_entity_name(entity_name)
@@ -229,6 +228,12 @@ def get_filtered_entities(entity_name, filter_term=None, partition_key=None, sor
         entity_store_cache_dict[cache_key] = EntityStoreCache(entity_type, partition_key=partition_key)
 
     entities = entity_store_cache_dict[cache_key].get_items()
+    return entities
+
+def get_filtered_entities(entity_name, filter_term=None, partition_key=None, sort_by='name', sort_key_fn=None, sort_ascending=True, member_id=None):
+
+    entities = _get_entities(entity_name, partition_key=partition_key)
+    entity_type = get_entity_obj_from_entity_name(entity_name)
 
     if filter_term:
         # Check if favorites filter is present - if so, pre-load all favorites for better performance
@@ -268,7 +273,7 @@ def delete_entity(entity, partition_key=None):
     cache_key = get_cache_key(entity, partition_key)
     entity_store_cache_dict[cache_key].delete_item(entity)
 
-def get_entity(entity_name, key, partition_key=None, member_id=None):
+def get_entity(entity_name, key, partition_key=None, member_id = None):
     global entity_store_cache_dict
 
     entity = get_entity_obj_from_entity_name(entity_name)
@@ -277,6 +282,9 @@ def get_entity(entity_name, key, partition_key=None, member_id=None):
         entity_store_cache_dict[cache_key] = EntityStoreCache(get_entity_obj_from_entity_name(entity_name), partition_key=partition_key)
 
     return entity_store_cache_dict[cache_key].get_item_by_key(key)
+
+def list_entities(entity_name, partition_key):
+    return _get_entities(entity_name, partition_key=partition_key)
 
 def filter_entities_by_member_role(member_id, entities):
     # if I'm a client, then I should only see entities that are assigned to me, or entities that I created. 

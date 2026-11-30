@@ -11,6 +11,7 @@ bp = create_blueprint('impersonate', __name__)
 @auth.login_required
 def impersonate_dialog(context=None):
     members = get_members_list()
+    members = sorted(members, key=lambda m: m.get('name', ''))
     current_impersonation_id = get_impersonated_member_id()
     current_impersonated_member = None
     

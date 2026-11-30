@@ -52,25 +52,43 @@ class GoogleCalendarService (AbstractCalendarService):
         else:
             time_max = None
 
-        try:
-            events_result = self.service.events().list(calendarId=self.calendar_id, 
-                                                       singleEvents=True,
-                                                       orderBy='startTime', 
-                                                       timeMin=time_min, timeMax=time_max).execute()
-            return events_result.get('items', [])
-        except Exception as error:
-            logger.error(f"An error occurred: {error}")
-            logger.warning(f"resetting calendar service and retrying")
-            self._reset_calendar_service()
+        still_trying = True
+        num_attempts = 4
+        while still_trying:
             try:
-                events_result = self.service.events().list(calendarId=self.calendar_id,  
-                                                           singleEvents=True,
-                                                           orderBy='startTime', 
-                                                           timeMin=time_min, timeMax=time_max).execute()
+                events_result = self.service.events().list(calendarId=self.calendar_id, 
+                                                        singleEvents=True,
+                                                        orderBy='startTime', 
+                                                        timeMin=time_min, timeMax=time_max).execute()
                 return events_result.get('items', [])
             except Exception as error:
-                logger.error(f"An error occurred on retry: {error}")
-                return []
+                logger.error(f"An error occurred: {error}")
+                logger.warning(f"resetting calendar service and retrying")
+                self._reset_calendar_service()
+                num_attempts -= 1
+                if num_attempts <= 0:
+                    still_trying = False
+                    return []
+
+        # try:
+        #     events_result = self.service.events().list(calendarId=self.calendar_id, 
+        #                                                singleEvents=True,
+        #                                                orderBy='startTime', 
+        #                                                timeMin=time_min, timeMax=time_max).execute()
+        #     return events_result.get('items', [])
+        # except Exception as error:
+        #     logger.error(f"An error occurred: {error}")
+        #     logger.warning(f"resetting calendar service and retrying")
+        #     self._reset_calendar_service()
+        #     try:
+        #         events_result = self.service.events().list(calendarId=self.calendar_id,  
+        #                                                    singleEvents=True,
+        #                                                    orderBy='startTime', 
+        #                                                    timeMin=time_min, timeMax=time_max).execute()
+        #         return events_result.get('items', [])
+        #     except Exception as error:
+        #         logger.error(f"An error occurred on retry: {error}")
+        #         return []
             
     def get_event(self, event_id:str):
         """

@@ -12,28 +12,22 @@ logger = logging.getLogger(__name__)
 
 def hx_render_template(template_file=None, template_string=None, **kwargs):
     context = kwargs.get('context', None)
+    members_registry = MembershipRegistry()
     if context:
         member_id = get_member_id_from_user_context(context)
         role_context = get_member_role_context(member_id)
         kwargs['member_id'] = member_id
         kwargs['role_context'] = role_context
 
-        if request.args.get('invite'):
-            from common.member_invitation_entity import get_invite_by_id
-            invite_id = request.args.get('invite')
-            invite = get_invite_by_id(invite_id)
-
-            handle_invitation(invite, role_context)
-
-            response = redirect('/')
-            message = f"Invitation handled successfully."
-            flash(message)
-            return response
+        if request.args.get('invitation'):
+            invite_id = request.args.get('invitation')
+            result = handle_invitation(invite_id, member_id, context)
+            flash(result.get("message", "Invitation handled"))
+            return redirect(result.get("target", '/'))
 
     if request.headers.get("HX-Request"):
         return _render_template_string_or_file(template_file, template_string, **kwargs)
     else:
-        members_registry = MembershipRegistry()
         if context:
             member_id = kwargs.get('member_id', None)
             try:

@@ -1,3 +1,4 @@
+
 from common.entity_store import EntityObject
 from common.utils import IDGenerator
 from datetime import datetime
@@ -15,14 +16,11 @@ class MemberTeamEntity(EntityObject):
 
 def get_members_teams(member_id, current_app=None):
     """Get all teams that a member belongs to - should only be one for clients, can be multiple for coaches/admins"""
-    es = EntityStore()
-    member_teams = []
+    from common.entities_getter import list_entities
     if current_app is None:
         current_app = get_current_app_id()
-    for mt in es.list_items(MemberTeamEntity({"app": current_app})):
-        if mt.get("member_id") == member_id:
-            member_teams.append(mt)
-    return member_teams
+    all_member_teams = list_entities(MemberTeamEntity.table_name, partition_key=current_app)
+    return [mt for mt in all_member_teams if mt.get("member_id") == member_id]
 
 def get_team_members(team_id, current_app=None):
     """Get all members of a specific team"""

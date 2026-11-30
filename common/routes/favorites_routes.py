@@ -6,7 +6,7 @@ from common.blueprint import create_blueprint
 from common.auth import auth
 from common.entity_store import EntityStore, get_entity_obj_from_entity_name
 from common.favorites_entity import toggle_entity_favorite
-from common.member_entity import get_member_id_from_user_context, get_members_list
+from common.member_entity import get_member_id_from_user_context
 bp = create_blueprint('favorites', __name__)
 
 @bp.route('/toggle', methods=['POST'])

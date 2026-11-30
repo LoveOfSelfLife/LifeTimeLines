@@ -11,7 +11,7 @@ from common.entities_getter import delete_entity, filter_entities_by_member_role
 from common.entity_store import EntityStore
 from common.filter_funcs import get_entity_view_from_request, get_filter_terms_from_request
 from common.list_presentation import listing_fields
-from common.member_entity import get_member_id_from_user_context, get_members_list
+from common.member_entity import get_member_id_from_user_context
 
 from common.member_invitation_entity import create_invitation
 from common.member_invitation_entity import MemberInvitationEntity, get_invite_by_id, save_invite
@@ -117,7 +117,7 @@ def create_invite(context=None):
         current_team_id = get_primary_team_id_for_context()
 
         try:
-            create_invitation(coach_id, current_team_id, member_name=member_name, is_for_coach=False)            
+            create_invitation(coach_id, current_team_id, intended_member_name=member_name, is_for_coach=False)            
             response = make_response(invites_listing2(context=context))
             response.headers['HX-Trigger'] = json.dumps({
                 "showMessage": {"value": f"Invitation created for {member_name} successfully", "target": "body"}
