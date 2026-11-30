@@ -1,7 +1,10 @@
+import json
+
 from common.member_entity import FirstTimeUserException, MembershipRegistry, UnregisteredMemberException, get_member_email_from_user_context, get_member_id_from_user_context, get_member_name_from_user_context, is_member_an_admin
 from common.app_info import get_current_app_metadata, get_current_app_name
 from common.impersonation import get_impersonated_member_id
-from flask import abort, render_template, render_template_string, request
+from flask import abort, flash, make_response, redirect, render_template, render_template_string, request
+from common.member_invitation_entity import handle_invitation
 from common.roles_service import get_member_role_context
 import logging
 logger = logging.getLogger(__name__)
@@ -13,7 +16,20 @@ def hx_render_template(template_file=None, template_string=None, **kwargs):
         member_id = get_member_id_from_user_context(context)
         role_context = get_member_role_context(member_id)
         kwargs['member_id'] = member_id
-        kwargs['role_context'] = role_context    
+        kwargs['role_context'] = role_context
+
+        if request.args.get('invite'):
+            from common.member_invitation_entity import get_invite_by_id
+            invite_id = request.args.get('invite')
+            invite = get_invite_by_id(invite_id)
+
+            handle_invitation(invite, role_context)
+
+            response = redirect('/')
+            message = f"Invitation handled successfully."
+            flash(message)
+            return response
+
     if request.headers.get("HX-Request"):
         return _render_template_string_or_file(template_file, template_string, **kwargs)
     else:

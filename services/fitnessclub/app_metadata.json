@@ -58,6 +58,13 @@
       "label": "Exercises",
       "icon": "bi bi-list-check",
       "action": { "hx_get": "/exercises", "hx_target": "#content", "hx_swap": "innerHTML" }
+    },    
+    {
+      "kind": "link",
+      "label": "Invites",
+      "icon": "bi bi-list-check",
+      "action": { "hx_get": "/invites", "hx_target": "#content", "hx_swap": "innerHTML" },
+      "visible_when": "can_select_team"    
     },
     {
       "kind": "dropdown",
@@ -66,8 +73,7 @@
       "icon": "bi bi-info-circle",
       "children": [
         { "kind": "link", "label": "Workout History", "icon": "bi bi-list-check", "action": { "hx_get": "/workouts/history", "hx_target": "#content", "hx_swap": "innerHTML" } },
-        { "kind": "link", "label": "Exercise History", "icon": "bi bi-list-check", "action": { "hx_get": "/exercise_history/", "hx_target": "#content", "hx_swap": "innerHTML" } },
-        { "kind": "link", "label": "Program Objectives", "icon": "bi bi-bullseye", "action": { "hx_get": "/program_analysis/objectives", "hx_target": "#content", "hx_swap": "innerHTML" }, "visible_when": "member_admin" }
+        { "kind": "link", "label": "Exercise History", "icon": "bi bi-list-check", "action": { "hx_get": "/exercise_history/", "hx_target": "#content", "hx_swap": "innerHTML" } }
       ]
     },
     {
@@ -97,18 +103,39 @@
     },
     {
       "kind": "dropdown",
-      "label": "Settings",
+      "label": "Coach",
       "icon": "bi bi-person",
-      "menu_align": "end",
+      "visible_when" : "can_select_team",
       "children": [
-        { "kind": "link", "label": "Profile", "icon": "bi bi-gear", "action": { "hx_get": "/profile/profile2", "hx_target": "#content", "hx_swap": "innerHTML" } },
+        {
+          "kind": "link",
+          "label": "Invitations",
+          "icon": "bi bi-list-check",
+          "action": { "hx_get": "/invites", "hx_target": "#content", "hx_swap": "innerHTML" }
+        },
+        {
+          "kind": "link",
+          "label": "Client Messages",
+          "icon": "bi bi-list-check",
+          "action": { "hx_get": "/client-messages", "hx_target": "#content", "hx_swap": "innerHTML" }
+        },
+        { "kind": "link", "label": "Workout Objectives", "icon": "bi bi-bullseye", "action": { "hx_get": "/program_analysis/objectives", "hx_target": "#content", "hx_swap": "innerHTML" } },
         { "kind": "divider", "visible_when": "member_admin" },
         { "kind": "header", "label": "Admin Functions", "visible_when": "member_admin" },
         { "kind": "link", "label": "Teams", "icon": "bi bi-people-fill", "visible_when": "member_admin", "action": { "hx_get": "/teams", "hx_target": "#content", "hx_swap": "innerHTML" } },
         { "kind": "link", "label": "Members", "icon": "bi bi-people", "visible_when": "member_admin", "action": { "hx_get": "/admin/members", "hx_target": "#content", "hx_swap": "innerHTML" } },
         { "kind": "link", "label": "Impersonate", "icon": "bi bi-person-vcard", "visible_when": "member_admin", "action": { "hx_get": "/impersonate", "hx_target": "#modals-here", "hx_swap": "innerHTML" } },
-        { "kind": "link", "label": "Log Level", "icon": "bi bi-bug", "visible_when": "member_admin", "action": { "hx_get": "/sys/log-level/dialog", "hx_target": "#modals-here", "hx_swap": "innerHTML" } },
-        { "kind": "divider" },
+        { "kind": "link", "label": "Log Level", "icon": "bi bi-bug", "visible_when": "member_admin", "action": { "hx_get": "/sys/log-level/dialog", "hx_target": "#modals-here", "hx_swap": "innerHTML" } }
+
+      ]
+    },
+    {
+      "kind": "dropdown",
+      "label": "Settings",
+      "icon": "bi bi-person",
+      "menu_align": "end",
+      "children": [
+        { "kind": "link", "label": "Profile", "icon": "bi bi-gear", "action": { "hx_get": "/profile/profile2", "hx_target": "#content", "hx_swap": "innerHTML" } },
         { "kind": "link", "label": "Logout", "icon": "bi bi-box-arrow-right", "action": { "href": "/sys/logout" } }
       ]
     }

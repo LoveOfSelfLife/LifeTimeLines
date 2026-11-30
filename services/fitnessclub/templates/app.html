@@ -142,5 +142,14 @@
       </div>
     </div>
   </div>
+  {% with messages = get_flashed_messages() %}
+  {% if messages %}
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        showToast({{ messages[0] | tojson }});
+      });
+    </script>
+  {% endif %}
+{% endwith %}
 </body>
 </html>

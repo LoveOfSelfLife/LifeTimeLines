@@ -17,6 +17,7 @@ from views.program.programs_routes import bp as program_bp
 from views.exercises.exercise_routes import bp as exercises_bp
 from views.exercise_history.exercise_history_routes import bp as exercise_history_bp
 from views.program_analysis.program_analysis_routes import bp as program_analysis_bp
+from views.invites.invite_routes import bp as invites_bp
 from views.profile.profile_routes import bp as profile_bp
 from views.admin.admin_routes import bp as admin_bp
 from common.routes.teams_routes import bp as teams_bp
@@ -86,6 +87,7 @@ def create_app():
                favorites_bp,
                teams_bp,
                impersonate_bp,
+               invites_bp,
                system_bp]:
         app.register_blueprint(bp, url_prefix=f'/{bp.name}')
 
