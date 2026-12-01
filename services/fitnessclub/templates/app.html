@@ -47,7 +47,7 @@
       <div class="collapse navbar-collapse" id="navbarNav">
         <ul class="navbar-nav ms-auto">
           {% for item in app_metadata.navigation %}
-          {% set visible = not item.visible_when or (item.visible_when == 'member_name' and member and member.name) or (item.visible_when == 'member_admin' and member and member.admin) or (item.visible_when == 'can_select_team' and role_context.can_select_team) %}
+          {% set visible = not item.visible_when or (item.visible_when == 'member_name' and member and member.name) or (item.visible_when == 'member_admin' and member and member.admin) or (item.visible_when == 'can_select_team' and role_context.can_select_team) or (item.visible_when == 'is_coach' and role_context.is_coach) %}
           {% if visible %}
             {% if item.kind == 'link' %}
           <li class="nav-item">

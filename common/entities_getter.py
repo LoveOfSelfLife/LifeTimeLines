@@ -301,8 +301,8 @@ def filter_entities_by_member_role(member_id, entities):
         team_member_ids =  { tm.get('member_id') for tm in team_members if tm.get('member_id') }
         team_member_ids.add(member_id)  # include the coach themselves as part of the team for context
         # relevant entity is any entity that was created by the team member, or was assigned to the team member
-        teams_entities = {e for e in entities if e.get('entity', {}).get('assigned_to_member_id') in team_member_ids or e.get('entity', {}).get('created_by') in team_member_ids or e.get('entity', {}).get('member_id') in team_member_ids}
-        return list(teams_entities)
+        teams_entities = [e for e in entities if e.get('entity', {}).get('assigned_to_member_id') in team_member_ids or e.get('entity', {}).get('created_by') in team_member_ids or e.get('entity', {}).get('member_id') in team_member_ids]
+        return teams_entities
     else:
         # if the member is not a client, coach, or admin, then they should not see any entities.
         return []

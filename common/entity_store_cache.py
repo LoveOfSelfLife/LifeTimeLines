@@ -35,7 +35,7 @@ class EntityStoreCache:
         else:
             if not self.partition_key:
                 raise ValueError("Partition key must be provided for non-static partitioned entities.")
-        self.entity_to_cache.set_partition_value(self.partition_key)
+            self.entity_to_cache.set_partition_value(self.partition_key)
         self._refresh_cache()  # Initialize the cache by loading items from the entity store
 
     def _refresh_cache(self):

@@ -209,5 +209,6 @@ def get_member_role_context(member_id):
         available_teams = get_teams_managed_by_coach(member_id)
         context['available_teams'] = available_teams
         context['can_select_team'] = len(available_teams) > 1
+        context['is_coach'] = True
     
     return context

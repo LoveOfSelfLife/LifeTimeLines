@@ -17,7 +17,7 @@
                     <form hx-post="/invites/create" hx-target="#content" hx-swap="innerHTML">
 
                         <div class="mb-3">
-                            <label for="member_name" class="form-label">Name of New Member to Invite</label>
+                            <label for="member_name" class="form-label">Enter the Name of New Person that you want to Invite to your team:</label>
                             <input type="text" 
                                    class="form-control" 
                                    id="member_name" 
@@ -25,6 +25,22 @@
                                    value="{{ form_data.member_name if form_data else '' }}"
                                    placeholder="e.g., John Doe, Jane Smith, etc.">
                         </div>
+                        <div class="mb-3">
+                            <label for="team_id" class="form-label">Select the Team that you want to invite the new person to:</label>
+                            <select class="form-control" 
+                                    id="team_id" 
+                                    name="team_id"
+                                    required>
+                                <option value="">-- Choose a team --</option>
+                                {% for team in coachs_teams %}
+                                <option value="{{ team.team_id }}" {% if form_data and form_data.team_id == team.team_id %}selected{% endif %}>
+                                    {{ team.name }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+
 
                         <div class="d-flex justify-content-between">
                             <button type="button" 

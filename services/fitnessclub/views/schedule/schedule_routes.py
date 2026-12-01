@@ -100,9 +100,13 @@ def schedule_by_time_slots(context = None):
     current_team = get_current_team_context(member_id)        
     # team_members = get_team_members(current_team['id'])
     # team_coaches = get_team_coaches(current_team['id'])
-    def is_event_for_team(ev):
-        return ev.get('metadata', {}).get('team', None) == current_team['id']
-    events, _ = cal.get_dates_and_events_stream(date_min=start_date, date_max=end_date, filter_events_func=is_event_for_team)
+    if current_team:
+        def filter_events(ev):
+            return ev.get('metadata', {}).get('id', None) == member_id or ev.get('metadata', {}).get('team', None) == current_team['id']
+    else:
+        def filter_events(ev):
+            return ev.get('metadata', {}).get('id', None) == member_id
+    events, _ = cal.get_dates_and_events_stream(date_min=start_date, date_max=end_date, filter_events_func=filter_events)
     
     # Get user profiles for all members in the events
     user_profiles = {}
@@ -197,9 +201,10 @@ def create_new_event(context=None):
             # update the event in the back-end store
             event_tags = {
                 "id": assigned_member_id,
-                "created_by": member_id,
-                "team": current_team['id'] 
+                "created_by": member_id
             }
+            if current_team:
+                event_tags["team"] = current_team['id']
             event_meta = encode_metadata_tags(event_tags)
             calendar_service.add_workout_event(member_short_name=member_short_name, 
                                                event_date=date, event_time=time,

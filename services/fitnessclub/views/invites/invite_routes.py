@@ -7,15 +7,16 @@ from common.blueprint import create_blueprint
 from common.auth import auth
 from common.card_presentation import build_card_views
 
+from common.coach_team_entity import get_coachs_teams
 from common.entities_getter import delete_entity, filter_entities_by_member_role, get_entities
 from common.entity_store import EntityStore
 from common.filter_funcs import get_entity_view_from_request, get_filter_terms_from_request
 from common.list_presentation import listing_fields
-from common.member_entity import get_member_id_from_user_context
+from common.member_entity import get_member_id_from_user_context, is_member_an_admin
 
 from common.member_invitation_entity import create_invitation
 from common.member_invitation_entity import MemberInvitationEntity, get_invite_by_id, save_invite
-from common.roles_service import get_primary_team_id_for_context
+from common.roles_service import get_primary_team_id_for_context, is_member_coach
 from common.team_entity import get_team_by_id
 from common.template_renderer import hx_render_template
 
@@ -45,7 +46,7 @@ def invites_listing2(context=None, member_id=None, page=1, filter_terms=None):
     view = get_entity_view_from_request(MemberInvitationEntity.table_name)
     fields_to_display = listing_fields(MemberInvitationEntity.list_presentation)
     entities = get_entities(MemberInvitationEntity.table_name, fields_to_display, filter_terms, partition_key=get_current_app_id(), member_id=member_id)
-    # entities = filter_entities_by_member_role(member_id, entities)
+    entities = filter_invitations_by_member_role(member_id, entities)
     target = request.args.get('target', None)
     page_size = 100  # Define the number of entities per page
     total_pages = (len(entities) + page_size - 1) // page_size
@@ -106,6 +107,20 @@ def invites_listing2(context=None, member_id=None, page=1, filter_terms=None):
     )
     return hx_render_template(template_file_name, **template_data)
 
+def filter_invitations_by_member_role(member_id, invitations):
+    # If I'm an admin, then I should see all invitations.
+    if is_member_an_admin(member_id):
+        # admins can see all entities, so no filtering needed
+        return invitations
+    elif is_member_coach(member_id):
+        coachs_teams = get_coachs_teams(member_id)
+        coachs_team_ids = [t.get('team_id') for t in coachs_teams]
+        coaches_invitations = [e for e in invitations if e.get('entity', {}).get('team_id') in coachs_team_ids]
+        return coaches_invitations
+    else:
+        # if the member is not a client, coach, or admin, then they should not see any entities.
+        return []
+
 @bp.route('/create', methods=['GET', 'POST'])
 @auth.login_required
 def create_invite(context=None):
@@ -114,22 +129,56 @@ def create_invite(context=None):
     if request.method == 'POST':
         coach_id = member_id
         member_name = request.form.get('member_name')
-        current_team_id = get_primary_team_id_for_context()
-
+        team_id = request.form.get('team_id')
+        
+        if not team_id:
+            coachs_teams = get_coachs_teams(member_id)
+            coachs_teams_with_details = _enrich_teams_with_details(coachs_teams)
+            return hx_render_template('admin/create_invite.html', 
+                                      error='Team selection is required', 
+                                      form_data=request.form,
+                                      coachs_teams=coachs_teams_with_details,
+                                      context=context)
+        
         try:
-            create_invitation(coach_id, current_team_id, intended_member_name=member_name, is_for_coach=False)            
+            create_invitation(coach_id, team_id, intended_member_name=member_name, is_for_coach=False)            
             response = make_response(invites_listing2(context=context))
             response.headers['HX-Trigger'] = json.dumps({
                 "showMessage": {"value": f"Invitation created for {member_name} successfully", "target": "body"}
             })
             return response
         except Exception as e:
+            coachs_teams = get_coachs_teams(member_id)
+            coachs_teams_with_details = _enrich_teams_with_details(coachs_teams)
             return hx_render_template('admin/create_invite.html', 
                                       error=str(e), 
                                       form_data=request.form,
+                                      coachs_teams=coachs_teams_with_details,
                                       context=context)
     
-    return hx_render_template('admin/create_invite.html', context=context)
+    coachs_teams = get_coachs_teams(member_id)
+    coachs_teams_with_details = _enrich_teams_with_details(coachs_teams)
+    return hx_render_template('admin/create_invite.html', coachs_teams=coachs_teams_with_details, context=context)
+
+def _enrich_teams_with_details(coachs_teams):
+    """Add team name and other details to coach team records"""
+    enriched = []
+    for coach_team in coachs_teams:
+        team_id = coach_team.get('team_id')
+        team = get_team_by_id(team_id)
+        if team:
+            enriched.append({
+                'id': team_id,
+                'name': team.get('name', 'Unknown Team'),
+                **coach_team
+            })
+        else:
+            enriched.append({
+                'id': team_id,
+                'name': 'Unknown Team',
+                **coach_team
+            })
+    return enriched
 
 
 @bp.route('/view')
