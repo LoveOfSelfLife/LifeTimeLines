@@ -41,7 +41,7 @@ class ExerciseEntity (EntityObject):
             {"label": "Movements", "value": lambda entity: ", ".join(entity.get("movement_categories", []))},
             {"label": "Equipment", "value": exercise_equipment}
         ),
-        "actions": ("edit"),
+        "actions": ("edit", "add_to_workout"),
     }
 
     def __init__(self, d={}):

@@ -130,9 +130,11 @@ def exercise_listing_base(context, entity_name, page, page_size, view, fields_to
     if modal_mode:
         entity_add_route = None
         entity_action_route=None
+        entity_action2_route=None
     else:
         entity_add_route = '/exercises/new?'
         entity_action_route='/exercises/edit?'
+        entity_action2_route='/exercises/show-add-to-workout-dialog?x=1'
 
     if view == 'card':
         current = build_card_views(current, ExerciseEntity.card_presentation)
@@ -178,6 +180,11 @@ def exercise_listing_base(context, entity_name, page, page_size, view, fields_to
         entity_action_route=entity_action_route,
         entity_action_icon='bi-pencil-square',
         entity_action_label='Edit Exercise',
+        entity_action2_route='/exercises/show-add-to-workout-dialog?x=1' if not modal_mode else None,
+        entity_action2_icon='bi-plus-circle',
+        entity_action2_label='Add to Workout',
+        entity_action2_route_target='modals-here',
+        entity_action2_route_method='get',
         favorite_toggle_route='/favorites/toggle',
         results_target_container=results_target_container,
         entity_card_view_html='entity_card_view.html',
@@ -190,6 +197,15 @@ def exercise_listing_base(context, entity_name, page, page_size, view, fields_to
             'icon': 'bi-pencil-square',
             'label': 'Edit Exercise',
             'button_label': 'Edit',
+        }, {
+            'id': 'add_to_workout',
+            'enabled': bool(entity_action2_route) and not allow_multi_select,
+            'url': entity_action2_route,
+            'method': 'get',
+            'target': 'modals-here',
+            'icon': 'bi-plus-circle',
+            'label': 'Add to Workout',
+            'button_label': 'Add to Workout',
         }],
         facet_oob=(template_file_name == 'entity_results_partial.html'),
         **(facet_vars or {})
@@ -235,6 +251,58 @@ def exercise_history_dialog(context=None):
     return hx_render_template('exercise_history_dialog.html', 
                               exercise_history=ex_history,
                               context=context)
+
+
+@bp.route('/show-add-to-workout-dialog')
+@auth.login_required
+def show_add_to_workout_dialog(context=None):
+    """Show dialog to add exercise to workout from exercise listing."""
+    from common.entities_getter import get_filtered_entities
+    from common.fitness.entity_constants import WORKOUT_ENTITY_NAME
+    
+    member_id = get_member_id_from_user_context(context)
+    if not member_id:
+        abort(401)
+    
+    # Get exercise key from request
+    exercise_key = request.args.get('key')
+    exercise_name = request.args.get('name', 'Exercise')
+    
+    if not exercise_key:
+        abort(400, 'Exercise key is required')
+    
+    # The member's personal workouts: ones they created or that are assigned to them
+    user_workouts = [
+        w for w in get_filtered_entities(WORKOUT_ENTITY_NAME, member_id=member_id)
+        if member_id in (w.get('created_by'), w.get('assigned_to_member_id'))
+    ]
+
+    from views.workouts.workout_routes import get_standard_workout_sections
+    from common.fitness.workout_state import get_last_add_to_workout_choice
+    last_choice = get_last_add_to_workout_choice(member_id)
+    last_workout_id = last_choice.get('workout_id')
+    if last_workout_id not in {w.get('id') for w in user_workouts}:
+        last_workout_id = None
+
+    return hx_render_template(
+        'exercises/_add_exercise_to_workout_dialog.html',
+        exercise_key=exercise_key,
+        exercise_name=exercise_name,
+        user_workouts=user_workouts,
+        standard_sections=get_standard_workout_sections(),
+        last_workout_id=last_workout_id,
+        last_section_name=last_choice.get('section_name'),
+        context=context
+    )
+
+
+@bp.route('/add-to-workout-name-field')
+@auth.login_required
+def add_to_workout_name_field(context=None):
+    """Fragment swapped into the add-to-workout dialog: a name input when '<new workout>' is selected."""
+    if request.args.get('workout_id') != '__new__':
+        return ''
+    return render_template('exercises/_add_to_workout_name_field.html')
 
 
 # New Exercise Editor Routes

@@ -11,6 +11,13 @@ from common.cacher import get_cache_value, set_cache_value, delete_from_cache, g
 # critical current_workout_instance_state - doing so caused unrelated section-switch requests to
 # clobber in-flight exercise parameter edits with a stale session snapshot.
 
+def get_last_add_to_workout_choice(member_id):
+    """Workout/section most recently chosen in the exercise listing's "Add to Workout" dialog."""
+    return get_cache_value(f"last_add_to_workout_{member_id}") or {}
+
+def set_last_add_to_workout_choice(member_id, workout_id, section_name):
+    set_cache_value(f"last_add_to_workout_{member_id}", {'workout_id': workout_id, 'section_name': section_name})
+
 def get_last_section(member_id, workout_id):
     return get_cache_value(f"last_section_{member_id}_{workout_id}")
 
