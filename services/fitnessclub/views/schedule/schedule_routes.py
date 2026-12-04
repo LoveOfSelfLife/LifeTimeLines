@@ -102,7 +102,7 @@ def schedule_by_time_slots(context = None):
     # team_coaches = get_team_coaches(current_team['id'])
     if current_team:
         def filter_events(ev):
-            return ev.get('metadata', {}).get('id', None) == member_id or ev.get('metadata', {}).get('team', None) == current_team['id']
+            return ev.get('metadata', {}).get('team', None) == current_team['id']
     else:
         def filter_events(ev):
             return ev.get('metadata', {}).get('id', None) == member_id
