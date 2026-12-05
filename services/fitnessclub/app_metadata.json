@@ -40,6 +40,13 @@
     "onmouseout": "this.style.backgroundColor=''; this.style.transform='scale(1)'",
     "action": { "hx_get": "/home", "hx_target": "#content", "hx_swap": "innerHTML" }
   },
+  "team_selector": {
+    "enabled": true,
+    "id": "teamDropdown",
+    "empty_label": "Select Team",
+    "icon": "bi bi-people-fill",
+    "action": { "hx_post": "/teams/select", "team_id_field": "team_id", "hx_target": "#content", "hx_swap": "innerHTML show:top" }
+  },
   "navigation": [
     {
       "kind": "link",
@@ -84,15 +91,6 @@
         { "kind": "link", "label": "Club", "icon": "bi bi-info-circle", "action": { "hx_get": "/about", "hx_target": "#content", "hx_swap": "innerHTML" } },
         { "kind": "link", "label": "Members", "icon": "bi bi-people", "action": { "hx_get": "/members", "hx_target": "#content", "hx_swap": "innerHTML" } }
       ]
-    },
-    {
-      "kind": "team_selector",
-      "id": "teamDropdown",
-      "label": "Select Team",
-      "empty_label": "Select Team",
-      "icon": "bi bi-people-fill",
-      "visible_when": "can_select_team",
-      "action": { "hx_post": "/teams/select", "team_id_field": "team_id", "hx_target": "#content", "hx_swap": "innerHTML show:top" }
     },
     {
       "kind": "dropdown",

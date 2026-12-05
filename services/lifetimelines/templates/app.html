@@ -28,13 +28,32 @@
         {{ app_metadata.brand.icon }} {{ app_metadata.brand.text }}{% if app_metadata.brand.show_version %} {{ version_info.short_version }}{% endif %}
       </a>
       {% if app_metadata.member_badge.enabled and member and member.name %}
-      <span class="{{ app_metadata.member_badge.class }}"
-            style="{{ app_metadata.member_badge.style }}"
-            hx-get="{{ app_metadata.member_badge.action.hx_get }}" hx-target="{{ app_metadata.member_badge.action.hx_target }}" hx-swap="{{ app_metadata.member_badge.action.hx_swap }}"
-            onmouseover="{{ app_metadata.member_badge.onmouseover }}"
-            onmouseout="{{ app_metadata.member_badge.onmouseout }}">
-        <i class="{{ app_metadata.member_badge.icon_class }}"></i>{{ member.name }}
+      {% set mb = app_metadata.member_badge %}
+      {% set ts = app_metadata.team_selector %}
+      {% set badge_team = role_context.current_team.name if role_context.current_team else (ts.empty_label if role_context.is_coach else '') %}
+      {% if role_context.is_coach %}
+      <div class="dropdown">
+        <span class="{{ mb.class }} dropdown-toggle" id="{{ ts.id }}" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+              style="{{ mb.style }}"
+              onmouseover="{{ mb.onmouseover }}"
+              onmouseout="{{ mb.onmouseout }}">
+          <i class="{{ mb.icon_class }}"></i>{{ member.name }}{% if badge_team %} <span class="opacity-75 mx-1">&middot;</span> {{ badge_team }}{% endif %}
+        </span>
+        <ul class="dropdown-menu" aria-labelledby="{{ ts.id }}">
+          {% for team in role_context.available_teams %}
+          <li><a class="dropdown-item{% if role_context.current_team and role_context.current_team.id == team.id %} active{% endif %}" role="button" hx-post="{{ ts.action.hx_post }}" hx-vals='{{ {ts.action.team_id_field: team.id} | tojson }}' hx-target="{{ ts.action.hx_target | default('#content') }}" hx-swap="{{ ts.action.hx_swap | default('innerHTML') }}">{{ team.name }}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% else %}
+      <span class="{{ mb.class }}"
+            style="{{ mb.style }}"
+            hx-get="{{ mb.action.hx_get }}" hx-target="{{ mb.action.hx_target | default('#content') }}" hx-swap="{{ mb.action.hx_swap | default('innerHTML') }}"
+            onmouseover="{{ mb.onmouseover }}"
+            onmouseout="{{ mb.onmouseout }}">
+        <i class="{{ mb.icon_class }}"></i>{{ member.name }}{% if badge_team %} <span class="opacity-75 mx-1">&middot;</span> {{ badge_team }}{% endif %}
       </span>
+      {% endif %}
       {% endif %}
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
         <span class="navbar-toggler-icon"></span>
@@ -67,17 +86,6 @@
               <li><a class="dropdown-item"{% if child.action.hx_get %} hx-get="{{ child.action.hx_get }}"{% endif %}{% if child.action.hx_post %} hx-post="{{ child.action.hx_post }}"{% endif %}{% if child.action.href %} href="{{ child.action.href }}"{% endif %}{% if child.action.hx_target %} hx-target="{{ child.action.hx_target }}"{% endif %}{% if child.action.hx_swap %} hx-swap="{{ child.action.hx_swap }}"{% endif %}>{% if child.icon %}<i class="{{ child.icon }}"></i> {% endif %}{{ child.label }}</a></li>
                 {% endif %}
               {% endif %}
-              {% endfor %}
-            </ul>
-          </li>
-            {% elif item.kind == 'team_selector' %}
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" id="{{ item.id }}" role="button" data-bs-toggle="dropdown">
-              {% if item.icon %}<i class="{{ item.icon }}"></i> {% endif %}{% if role_context.current_team %}{{ role_context.current_team.name }}{% else %}{{ item.empty_label }}{% endif %}
-            </a>
-            <ul class="dropdown-menu" aria-labelledby="{{ item.id }}">
-              {% for team in role_context.available_teams %}
-              <li><a class="dropdown-item" hx-post="{{ item.action.hx_post }}" hx-vals='{{ {item.action.team_id_field: team.id} | tojson }}' hx-target="{{ item.action.hx_target }}" hx-swap="{{ item.action.hx_swap }}">{{ team.name }}</a></li>
               {% endfor %}
             </ul>
           </li>
