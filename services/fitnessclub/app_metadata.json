@@ -50,50 +50,44 @@
   "navigation": [
     {
       "kind": "link",
-      "label": "Programs",
-      "icon": "bi bi-list-check",
-      "major_view": true, "action": { "hx_get": "/program", "hx_target": "#content", "hx_swap": "innerHTML" }
-    },
-    {
-      "kind": "link",
-      "label": "Workouts",
-      "icon": "bi bi-list-check",
-      "major_view": true, "action": { "hx_get": "/workouts", "hx_target": "#content", "hx_swap": "innerHTML" }
-    },
-    {
-      "kind": "link",
-      "label": "Exercises",
-      "icon": "bi bi-list-check",
-      "major_view": true, "action": { "hx_get": "/exercises", "hx_target": "#content", "hx_swap": "innerHTML" }
-    },    
-    {
-      "kind": "dropdown",
-      "id": "clubDropdown",
-      "label": "Analytics",
-      "icon": "bi bi-info-circle",
-      "children": [
-        { "kind": "link", "label": "Workout History", "icon": "bi bi-list-check", "action": { "hx_get": "/workouts/history", "hx_target": "#content", "hx_swap": "innerHTML" } },
-        { "kind": "link", "label": "Exercise History", "icon": "bi bi-list-check", "action": { "hx_get": "/exercise_history/", "hx_target": "#content", "hx_swap": "innerHTML" } }
-      ]
-    },
-    {
-      "kind": "link",
-      "label": "Calendar",
-      "icon": "bi bi-list-check",
+      "label": "Schedule",
+      "icon": "bi bi-calendar3",
       "major_view": true, "action": { "hx_get": "/schedule", "hx_target": "#content", "hx_swap": "innerHTML" }
     },
     {
       "kind": "dropdown",
-      "id": "clubDropdown",
-      "label": "About",
-      "icon": "bi bi-info-circle",
+      "id": "trainingDropdown",
+      "label": "Training",
+      "icon": "bi bi-list-check",
       "children": [
-        { "kind": "link", "label": "Club", "icon": "bi bi-info-circle", "action": { "hx_get": "/about", "hx_target": "#content", "hx_swap": "innerHTML" } },
-        { "major_view": true, "kind": "link", "label": "Members", "icon": "bi bi-people", "action": { "hx_get": "/members", "hx_target": "#content", "hx_swap": "innerHTML" } }
+        { "kind": "link", "label": "Programs", "icon": "bi bi-list-check", "major_view": true, "action": { "hx_get": "/program", "hx_target": "#content", "hx_swap": "innerHTML" } },
+        { "kind": "link", "label": "Workouts", "icon": "bi bi-list-check", "major_view": true, "action": { "hx_get": "/workouts", "hx_target": "#content", "hx_swap": "innerHTML" } },
+        { "kind": "link", "label": "Exercise Library", "icon": "bi bi-list-check", "major_view": true, "action": { "hx_get": "/exercises", "hx_target": "#content", "hx_swap": "innerHTML" } }
+      ]
+    },    
+    {
+      "kind": "dropdown",
+      "id": "progressDropdown",
+      "label": "Progress",
+      "icon": "bi bi-graph-up",
+      "children": [
+        { "kind": "link", "label": "Exercise History", "icon": "bi bi-list-check", "action": { "hx_get": "/exercise_history/", "hx_target": "#content", "hx_swap": "innerHTML" } },
+        { "kind": "link", "label": "Workout History", "icon": "bi bi-list-check", "action": { "hx_get": "/workouts/history", "hx_target": "#content", "hx_swap": "innerHTML" } }
       ]
     },
     {
       "kind": "dropdown",
+      "id": "clubDropdown",
+      "label": "Club",
+      "icon": "bi bi-info-circle",
+      "children": [
+        { "kind": "link", "label": "Members", "icon": "bi bi-people", "major_view": true, "action": { "hx_get": "/members", "hx_target": "#content", "hx_swap": "innerHTML" } },
+        { "kind": "link", "label": "About the Club", "icon": "bi bi-info-circle", "action": { "hx_get": "/about", "hx_target": "#content", "hx_swap": "innerHTML" } }
+      ]
+    },
+    {
+      "kind": "dropdown",
+      "id": "coachDropdown",
       "label": "Coach",
       "icon": "bi bi-person",
       "visible_when" : "is_coach",
@@ -108,21 +102,28 @@
         },
         {
           "kind": "link",
-          "label": "Client Messages",
+          "label": "Messages",
           "icon": "bi bi-list-check",
           "action": { "hx_get": "/client-messages", "hx_target": "#content", "hx_swap": "innerHTML" }
         },
-        { "kind": "link", "label": "Workout Objectives", "icon": "bi bi-bullseye", "action": { "hx_get": "/program_analysis/objectives", "hx_target": "#content", "hx_swap": "innerHTML" } },
-        { "kind": "divider", "visible_when": "member_admin" },
-        { "kind": "header", "label": "Admin Functions", "visible_when": "member_admin" },
-        { "kind": "link", "label": "Members", "icon": "bi bi-people", "visible_when": "member_admin", "action": { "hx_get": "/admin/members", "hx_target": "#content", "hx_swap": "innerHTML" } },
-        { "kind": "link", "label": "Impersonate", "icon": "bi bi-person-vcard", "visible_when": "member_admin", "action": { "hx_get": "/impersonate", "hx_target": "#modals-here", "hx_swap": "innerHTML" } },
-        { "kind": "link", "label": "Log Level", "icon": "bi bi-bug", "visible_when": "member_admin", "action": { "hx_get": "/sys/log-level/dialog", "hx_target": "#modals-here", "hx_swap": "innerHTML" } }
-
+        { "kind": "link", "label": "Workout Objectives", "icon": "bi bi-bullseye", "action": { "hx_get": "/program_analysis/objectives", "hx_target": "#content", "hx_swap": "innerHTML" } }
       ]
     },
     {
       "kind": "dropdown",
+      "id": "adminDropdown",
+      "label": "Admin",
+      "icon": "bi bi-shield-lock",
+      "visible_when": "member_admin",
+      "children": [
+        { "kind": "link", "label": "Manage Members", "icon": "bi bi-people", "action": { "hx_get": "/admin/members", "hx_target": "#content", "hx_swap": "innerHTML" } },
+        { "kind": "link", "label": "Impersonate", "icon": "bi bi-person-vcard", "action": { "hx_get": "/impersonate", "hx_target": "#modals-here", "hx_swap": "innerHTML" } },
+        { "kind": "link", "label": "Log Level", "icon": "bi bi-bug", "action": { "hx_get": "/sys/log-level/dialog", "hx_target": "#modals-here", "hx_swap": "innerHTML" } }
+      ]
+    },
+    {
+      "kind": "dropdown",
+      "id": "settingsDropdown",
       "label": "Settings",
       "icon": "bi bi-person",
       "menu_align": "end",
