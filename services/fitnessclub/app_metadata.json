@@ -45,26 +45,26 @@
     "id": "teamDropdown",
     "empty_label": "Select Team",
     "icon": "bi bi-people-fill",
-    "action": { "hx_post": "/teams/select", "team_id_field": "team_id", "hx_target": "#content", "hx_swap": "innerHTML show:top" }
+    "action": { "hx_post": "/teams/select", "team_id_field": "team_id" }
   },
   "navigation": [
     {
       "kind": "link",
       "label": "Programs",
       "icon": "bi bi-list-check",
-      "action": { "hx_get": "/program", "hx_target": "#content", "hx_swap": "innerHTML" }
+      "major_view": true, "action": { "hx_get": "/program", "hx_target": "#content", "hx_swap": "innerHTML" }
     },
     {
       "kind": "link",
       "label": "Workouts",
       "icon": "bi bi-list-check",
-      "action": { "hx_get": "/workouts", "hx_target": "#content", "hx_swap": "innerHTML" }
+      "major_view": true, "action": { "hx_get": "/workouts", "hx_target": "#content", "hx_swap": "innerHTML" }
     },
     {
       "kind": "link",
       "label": "Exercises",
       "icon": "bi bi-list-check",
-      "action": { "hx_get": "/exercises", "hx_target": "#content", "hx_swap": "innerHTML" }
+      "major_view": true, "action": { "hx_get": "/exercises", "hx_target": "#content", "hx_swap": "innerHTML" }
     },    
     {
       "kind": "dropdown",
@@ -80,7 +80,7 @@
       "kind": "link",
       "label": "Calendar",
       "icon": "bi bi-list-check",
-      "action": { "hx_get": "/schedule", "hx_target": "#content", "hx_swap": "innerHTML" }
+      "major_view": true, "action": { "hx_get": "/schedule", "hx_target": "#content", "hx_swap": "innerHTML" }
     },
     {
       "kind": "dropdown",
@@ -89,7 +89,7 @@
       "icon": "bi bi-info-circle",
       "children": [
         { "kind": "link", "label": "Club", "icon": "bi bi-info-circle", "action": { "hx_get": "/about", "hx_target": "#content", "hx_swap": "innerHTML" } },
-        { "kind": "link", "label": "Members", "icon": "bi bi-people", "action": { "hx_get": "/members", "hx_target": "#content", "hx_swap": "innerHTML" } }
+        { "major_view": true, "kind": "link", "label": "Members", "icon": "bi bi-people", "action": { "hx_get": "/members", "hx_target": "#content", "hx_swap": "innerHTML" } }
       ]
     },
     {
@@ -98,12 +98,13 @@
       "icon": "bi bi-person",
       "visible_when" : "is_coach",
       "children": [
-        { "kind": "link", "label": "Teams", "icon": "bi bi-people-fill", "action": { "hx_get": "/teams", "hx_target": "#content", "hx_swap": "innerHTML" } },
+        { "kind": "link", "label": "Teams", "icon": "bi bi-people-fill", 
+        "major_view": true, "action": { "hx_get": "/teams", "hx_target": "#content", "hx_swap": "innerHTML" } },
         {
           "kind": "link",
           "label": "Invitations",
           "icon": "bi bi-list-check",
-          "action": { "hx_get": "/invites", "hx_target": "#content", "hx_swap": "innerHTML" }
+          "major_view": true, "action": { "hx_get": "/invites", "hx_target": "#content", "hx_swap": "innerHTML" }
         },
         {
           "kind": "link",

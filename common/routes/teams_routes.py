@@ -421,9 +421,19 @@ def select_team(context=None):
     selected_team = next((t for t in coach_teams if t['id'] == team_id), None)
     team_name = selected_team['name'] if selected_team else team_id
     
-    response = make_response('')
+    # The member badge is swapped out-of-band; the client re-renders the current major view on teamChanged
+    from flask import render_template
+    from common.app_info import get_current_app_metadata
+    from common.member_entity import MembershipRegistry
+    from common.roles_service import get_member_role_context
+    badge = render_template('_member_badge.html',
+                            app_metadata=get_current_app_metadata(),
+                            member=MembershipRegistry().get_member(member_id),
+                            role_context=get_member_role_context(member_id),
+                            oob=True)
+    response = make_response(badge)
     response.headers['HX-Trigger'] = json.dumps({
-        "showMessage": {"value": f"Switched to team: {team_name}", "target": "body"}
+        "showMessage": {"value": f"Switched to team: {team_name}", "target": "body"},
+        "teamChanged": {"team_id": team_id}
     })
-    response.headers['HX-Refresh'] = 'true'  # Refresh the page to update menu and context
     return response

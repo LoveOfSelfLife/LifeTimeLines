@@ -44,14 +44,14 @@
     "id": "teamDropdown",
     "empty_label": "Select Team",
     "icon": "bi bi-people-fill",
-    "action": { "hx_post": "/teams/select", "team_id_field": "team_id", "hx_target": "#content", "hx_swap": "innerHTML show:top" }
+    "action": { "hx_post": "/teams/select", "team_id_field": "team_id" }
   },
   "navigation": [
     {
       "kind": "link",
       "label": "Calendar",
       "icon": "bi bi-list-check",
-      "action": { "hx_get": "/calendar" }
+      "major_view": true, "action": { "hx_get": "/calendar" }
     },
     {
       "kind": "dropdown",

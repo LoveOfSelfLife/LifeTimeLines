@@ -24,37 +24,10 @@
 <body>
   <nav class="navbar navbar-expand-lg navbar-dark fixed-top">
     <div class="container-fluid">
-      <a class="navbar-brand" hx-get="{{ app_metadata.brand.action.hx_get }}" hx-target="{{ app_metadata.brand.action.hx_target }}" hx-swap="{{ app_metadata.brand.action.hx_swap }}">
+      <a class="navbar-brand" data-major-view="{{ app_metadata.brand.action.hx_get }}" hx-get="{{ app_metadata.brand.action.hx_get }}" hx-target="{{ app_metadata.brand.action.hx_target }}" hx-swap="{{ app_metadata.brand.action.hx_swap }}">
         {{ app_metadata.brand.icon }} {{ app_metadata.brand.text }}{% if app_metadata.brand.show_version %} {{ version_info.short_version }}{% endif %}
       </a>
-      {% if app_metadata.member_badge.enabled and member and member.name %}
-      {% set mb = app_metadata.member_badge %}
-      {% set ts = app_metadata.team_selector %}
-      {% set badge_team = role_context.current_team.name if role_context.current_team else (ts.empty_label if role_context.is_coach else '') %}
-      {% if role_context.is_coach %}
-      <div class="dropdown">
-        <span class="{{ mb.class }} dropdown-toggle" id="{{ ts.id }}" role="button" data-bs-toggle="dropdown" aria-expanded="false"
-              style="{{ mb.style }}"
-              onmouseover="{{ mb.onmouseover }}"
-              onmouseout="{{ mb.onmouseout }}">
-          <i class="{{ mb.icon_class }}"></i>{{ member.name }}{% if badge_team %} <span class="opacity-75 mx-1">&middot;</span> {{ badge_team }}{% endif %}
-        </span>
-        <ul class="dropdown-menu" aria-labelledby="{{ ts.id }}">
-          {% for team in role_context.available_teams %}
-          <li><a class="dropdown-item{% if role_context.current_team and role_context.current_team.id == team.id %} active{% endif %}" role="button" hx-post="{{ ts.action.hx_post }}" hx-vals='{{ {ts.action.team_id_field: team.id} | tojson }}' hx-target="{{ ts.action.hx_target | default('#content') }}" hx-swap="{{ ts.action.hx_swap | default('innerHTML') }}">{{ team.name }}</a></li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% else %}
-      <span class="{{ mb.class }}"
-            style="{{ mb.style }}"
-            hx-get="{{ mb.action.hx_get }}" hx-target="{{ mb.action.hx_target | default('#content') }}" hx-swap="{{ mb.action.hx_swap | default('innerHTML') }}"
-            onmouseover="{{ mb.onmouseover }}"
-            onmouseout="{{ mb.onmouseout }}">
-        <i class="{{ mb.icon_class }}"></i>{{ member.name }}{% if badge_team %} <span class="opacity-75 mx-1">&middot;</span> {{ badge_team }}{% endif %}
-      </span>
-      {% endif %}
-      {% endif %}
+      {% include '_member_badge.html' %}
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
         <span class="navbar-toggler-icon"></span>
       </button>
@@ -65,7 +38,7 @@
           {% if visible %}
             {% if item.kind == 'link' %}
           <li class="nav-item">
-            <a class="nav-link"{% if item.action.hx_get %} hx-get="{{ item.action.hx_get }}"{% endif %}{% if item.action.hx_post %} hx-post="{{ item.action.hx_post }}"{% endif %}{% if item.action.href %} href="{{ item.action.href }}"{% endif %}{% if item.action.hx_get or item.action.hx_post %} hx-target="{{ item.action.hx_target | default('#content') }}" hx-swap="{{ item.action.hx_swap | default('innerHTML') }}"{% endif %}>
+            <a class="nav-link"{% if item.major_view %} data-major-view="{{ item.action.hx_get }}"{% endif %}{% if item.action.hx_get %} hx-get="{{ item.action.hx_get }}"{% endif %}{% if item.action.hx_post %} hx-post="{{ item.action.hx_post }}"{% endif %}{% if item.action.href %} href="{{ item.action.href }}"{% endif %}{% if item.action.hx_get or item.action.hx_post %} hx-target="{{ item.action.hx_target | default('#content') }}" hx-swap="{{ item.action.hx_swap | default('innerHTML') }}"{% endif %}>
               {% if item.icon %}<i class="{{ item.icon }}"></i> {% endif %}{{ item.label }}
             </a>
           </li>
@@ -83,7 +56,7 @@
                 {% elif child.kind == 'header' %}
               <li><h6 class="dropdown-header">{{ child.label }}</h6></li>
                 {% else %}
-              <li><a class="dropdown-item"{% if child.action.hx_get %} hx-get="{{ child.action.hx_get }}"{% endif %}{% if child.action.hx_post %} hx-post="{{ child.action.hx_post }}"{% endif %}{% if child.action.href %} href="{{ child.action.href }}"{% endif %}{% if child.action.hx_target %} hx-target="{{ child.action.hx_target }}"{% endif %}{% if child.action.hx_swap %} hx-swap="{{ child.action.hx_swap }}"{% endif %}>{% if child.icon %}<i class="{{ child.icon }}"></i> {% endif %}{{ child.label }}</a></li>
+              <li><a class="dropdown-item"{% if child.major_view %} data-major-view="{{ child.action.hx_get }}"{% endif %}{% if child.action.hx_get %} hx-get="{{ child.action.hx_get }}"{% endif %}{% if child.action.hx_post %} hx-post="{{ child.action.hx_post }}"{% endif %}{% if child.action.href %} href="{{ child.action.href }}"{% endif %}{% if child.action.hx_target %} hx-target="{{ child.action.hx_target }}"{% endif %}{% if child.action.hx_swap %} hx-swap="{{ child.action.hx_swap }}"{% endif %}>{% if child.icon %}<i class="{{ child.icon }}"></i> {% endif %}{{ child.label }}</a></li>
                 {% endif %}
               {% endif %}
               {% endfor %}
