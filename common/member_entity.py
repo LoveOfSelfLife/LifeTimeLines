@@ -6,7 +6,7 @@ from common.app_info import get_current_app_id
 from common.impersonation import get_impersonated_member_id
 
 
-class FirstTimeUserException(Exception):
+class FirstTimeUserLoggingInException(Exception):
     def __init__(self):
         super().__init__("First time user")
 
@@ -168,6 +168,12 @@ class MembershipRegistry:
         EntityStore().upsert_item(MemberEntity(member))
         self._load_members()
 
+    def set_member_as_registered(self, member_id):
+        member = self.get_member(self, member_id)
+        member['level'] = 1
+        EntityStore().upsert_item(MemberEntity(member))
+        self._load_members()
+
     def get_member(self, member_id):
         return MembershipRegistry._members.get(member_id, None)
 
@@ -179,7 +185,7 @@ class MembershipRegistry:
 
     def verify_member_registration(self, member_id):
         if not self.check_if_member(member_id):
-            raise FirstTimeUserException()
+            raise FirstTimeUserLoggingInException()
         member = self.get_member(member_id)
         if member.get('level', 0) == 0:
             raise UnregisteredMemberException()
@@ -193,6 +199,6 @@ def determine_member_status(member_id):
         status = "registered"
     except UnregisteredMemberException:
         status = "unregistered"
-    except FirstTimeUserException:
+    except FirstTimeUserLoggingInException:
         status = "first_time"
     return status

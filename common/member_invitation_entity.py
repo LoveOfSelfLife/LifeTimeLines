@@ -19,7 +19,7 @@ from unittest import result
 
 from common.app_info import get_current_app_id
 from common.entity_store import EntityObject, EntityStore
-from common.member_entity import FirstTimeUserException, MembershipRegistry, UnregisteredMemberException, determine_member_status, get_actual_member_detail_from_request_context, get_member_email_from_user_context, get_member_name_from_member_id, get_member_name_from_user_context
+from common.member_entity import FirstTimeUserLoggingInException, MembershipRegistry, UnregisteredMemberException, determine_member_status, get_actual_member_detail_from_request_context, get_member_email_from_user_context, get_member_name_from_member_id, get_member_name_from_user_context
 from common.member_team_entity import add_member_to_team, get_members_teams
 from common.team_entity import team_default_image_url
 from common.team_entity import get_team_by_id
@@ -99,10 +99,11 @@ def is_invitation_expired(invitation):
 
 def is_invitation_used(invitation):
     # An invitation is considered used if it has a used timestamp
-    used_ts = invitation.get("used_ts")
-    if used_ts:
-        return True
-    return False
+    used_ts = invitation.get("used_ts", None)
+    member_id_using_invitation = invitation.get("member_id_using_invitation", None)
+    if used_ts and member_id_using_invitation:
+        return member_id_using_invitation
+    return None
 
 def mark_invitation_as_used(invitation, member_id):
     from datetime import datetime
@@ -121,59 +122,71 @@ def handle_invitation(invite_id, member_id, request_context):
 
 def _handle_invitation(invitation, member_logging_in_id, request_context):
     """
-        5. if someone logs in and the invitation is expired, they will be redirected to '/' and told that the invitation has expired,
-           and is no longer valid, in a toast.
-    
-        1. If someone logs in with the invitation and they are a member and are already on the team that the invite is for, 
-           then they will be informed that they cannot use the invite as they are already on that team, and are redirected back to '/'
+        1.  if someone logs in with the invitation and the invitation is not valid, they will be informed and redirected to '/'
+        2.  if someone logs in and the invitation is expired, they will be redirected to '/' and told that the invitation has expired
+        3.  check if the invitation has already been used, with two cases:
+            3a. the member logging in has already used the invitation, and handle accordingly
+            3b. the invitation has already been used by another member, and handle accordingly
+        4.  at this point we have a valid, unused invitation.
+        
+        Next we check the status of the member logging in.
+        if they are already on the team that the invitation is for, we will inform them and redirect to '/'
+        if they are on a different team, we will inform them that they need to be removed from their current team before using the invite
+        if they are not on any team, they can proceed with using the invitation
 
-        2. If someone logs in with the invitation and they are a member and are already on a team, then they will be informed that 
-           the invite cannot be used as they are already on a team, and are redirected back to '/'
-
-        3. If someone logs in with the invite and they are a member, but NOT yet on a team, then after they log in the invite will be 
-           used to know which team to assign the member to that team, and are redirected back to '/'
-
-        4. If someone logs in, first time, with the invitation, then they will be registered and assigned to the team encoded in the URL, 
-           and are redirected back to '/'
-
-    Returns:
-        dict: A dictionary containing the result of handling the invitation, with a "message" key describing the outcome.
+        Returns:
+            dict: A dictionary containing the result of handling the invitation, with a "message" key describing the outcome.
     """
     result = { "message": "error registering this memeber", 
               "target": '/' }
-    
     logger.info(f"Handling invitation for member {member_logging_in_id} with invite {invitation}")
+
+    #1 Check if invitation is valid
     if not invitation:
         logger.error(f"Invalid invitation for member {member_logging_in_id}")
         result["message"] = "Invalid invitation."
         result["target"] = '/'
         return result
-
+    #2 Invitation expired check
     if is_invitation_expired(invitation):
         logger.error(f"Invitation expired for member {member_logging_in_id}")
         result["message"] = "The invitation expired and is no longer valid."
         result["target"] = '/'
         return result
-    
+    #3 Check if invitation has already been used
     if member_id_who_used := is_invitation_used(invitation):
-        member_name = get_member_name_from_member_id(member_id_who_used)
-        logger.error(f"Invitation already used for member {member_id_who_used}")
-        result["message"] = f"The invitation has already been used by member {member_name} and is no longer valid."
-        result["target"] = '/'
-        return result
+        # 3a - the member logging in already used this invitation, so let them know and redirect to '/'
+        if member_id_who_used == member_logging_in_id:
+            logger.error(f"You already used this invitation. Referenced member ID: {member_id_who_used}")
+            result["message"] = "You have already used this invitation."
+            result["target"] = '/'
+            return result
+        # 3b - the invitation has already been used by another member, so it cannot be used again.
+        else:
+            member_name = get_member_name_from_member_id(member_id_who_used)
+            logger.error(f"Invitation already used for member {member_id_who_used}")
+            result["message"] = f"The invitation has already been used by member {member_name} and is no longer valid."
+            result["target"] = '/'
+            return result
 
+    # at this point, the invitation is valid and has not yet been used, so let's check the member logging in
+    # if they are already on this team that the invite is for, then we will inform them and redirect to '/'
+    # if they are on a different team, we will inform them that they need to be removed from their current team before using the invite
+    # if they are not on any team, they can proceed with using the invitation
+    
     team_id = invitation.get("team_id")
     logger.info(f"Invitation to team {team_id} is valid for member {member_logging_in_id}")
+    # check if the member is already on this team or another team
 
     member_status = determine_member_status(member_logging_in_id)
+
     if member_status == "registered":
         # Check if the member is already on the team the invite is for
         logger.info(f"Checking teams for registered member {member_logging_in_id}")
         mbr_teams = get_members_teams(member_logging_in_id)
-        members_team_id = None
-        if len(mbr_teams) == 1:
-            members_team_id = mbr_teams[0].get("team_id")
-            if members_team_id == team_id:
+        if len(mbr_teams) >= 1:
+            members_team_id = mbr_teams[0].get("team_id", None)
+            if members_team_id and (members_team_id == team_id):
                 logger.info(f"Member {member_logging_in_id} is already on team {team_id}")
                 result["message"] = "You are already on this team."
                 result["target"] = '/'
@@ -189,6 +202,7 @@ def _handle_invitation(invitation, member_logging_in_id, request_context):
             add_member_to_team(member_logging_in_id, team_id)
             mark_invitation_as_used(invitation, member_logging_in_id)
             logger.info(f"Member {member_logging_in_id} added to team {team_id}")
+            logger.info(f"Invitation {invitation.get('id', '')} marked as used by member {member_logging_in_id}")
             result["message"] = "You have been added to the team."
             result["target"] = '/'
             return result
@@ -200,7 +214,7 @@ def _handle_invitation(invitation, member_logging_in_id, request_context):
         member_email = mbr.get("email")
         member_name = mbr.get("name")
         # add the new member to the membership registry
-        MembershipRegistry().add_member(member_logging_in_id, member_email, member_name)
+        MembershipRegistry().add_member(member_logging_in_id, member_email, member_name, level=1)
         logger.info(f"Member {member_logging_in_id} added to membership registry")
         # add the new member to the team specified in the invitation
         add_member_to_team(member_logging_in_id, team_id)
@@ -214,6 +228,7 @@ def _handle_invitation(invitation, member_logging_in_id, request_context):
         # we will set the members level to be greater than 0, and also add the to the team specified in the invitation
         # then we add the new member to the team specified in the invitation
         logger.info(f"Handling unregistered member {member_logging_in_id} for invitation to team {team_id}")
+        MembershipRegistry().set_member_as_registered(member_logging_in_id)
         add_member_to_team(member_logging_in_id, team_id)
         mark_invitation_as_used(invitation, member_logging_in_id)
         logger.info(f"Member {member_logging_in_id} registered and added to team {team_id}")

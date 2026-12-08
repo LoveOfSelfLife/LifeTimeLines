@@ -2,14 +2,11 @@
 <!-- Team member and coach management page -->
 <div class="container mt-4">
     <div class="mb-4">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item">
-                    <a href="#" hx-get="/teams" hx-target="#content" hx-swap="innerHTML">Teams</a>
-                </li>
-                <li class="breadcrumb-item active">{{ team.name }}</li>
-            </ol>
-        </nav>
+
+        <div type="button" class="btn btn-primary" hx-get="/teams" hx-target="#content" hx-swap="innerHTML">Back to Team listing</div>
+            {# <a href="#" hx-get="/teams" hx-target="#content" hx-swap="innerHTML">Back to Team listing</a> #}
+
+
         <h2 class="mb-3"><i class="bi bi-people-fill"></i> Managing Team</h2>
         <div class="card">
             <div class="card-body">

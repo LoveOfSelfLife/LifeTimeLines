@@ -9,7 +9,7 @@ from common.fitness.home_page_view import render_finishing_workout_page, render_
 from common.member_invitation_entity import handle_invitation
 from common.roles_service import get_members_curent_team
 from common.template_renderer import hx_render_template
-from common.member_entity import MembershipRegistry, get_member_detail_from_user_context, get_member_email_from_user_context, get_member_id_from_user_context, get_member_name_from_user_context, FirstTimeUserException, UnregisteredMemberException, get_actual_member_detail_from_request_context
+from common.member_entity import MembershipRegistry, get_member_detail_from_user_context, get_member_email_from_user_context, get_member_id_from_user_context, get_member_name_from_user_context, FirstTimeUserLoggingInException, UnregisteredMemberException, get_actual_member_detail_from_request_context
 from common.fitness.programs import get_members_current_active_program, get_program_workouts
 from common.fitness.workout_state import get_active_workout_state
 
@@ -102,13 +102,14 @@ def index(context = None):
         member = member_registry.get_member(member_id)
         return render_template("unregistered_member.html",  member=member)
     
-    except FirstTimeUserException as e:
+    except FirstTimeUserLoggingInException as e:
         logger.warning(f"First time user exception: {e}")
         # the member was not previously registered, so we add them to the registry here
         # TODO: consider sending a notification to the admins about the newly registered member, for approval
-        member_registry.add_member(member_id, member_email, member_name)
-        member = member_registry.get_member(member_id)
-        return render_template("unregistered_member.html", member=member)
+        # member_registry.add_member(member_id, member_email, member_name)
+        # member = member_registry.get_member(member_id)
+        return render_template("uninvited_member.html")
+        # return render_template("unregistered_member.html", member=member)
     
     except Exception as e:
         logger.error(f"Error loading home dashboard: {e}")

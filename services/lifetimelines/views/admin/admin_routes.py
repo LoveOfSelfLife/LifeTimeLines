@@ -139,7 +139,7 @@ def edit_entity(context=None):
                               errors={},
                               upload_file_url=f'/sys/upload/{table_id}',
                               update_entity_url=f'/admin/update/{table_id}?key={composite_key}',
-                              delete_entity_url=f'/admin/delete/{table_id}?key={composite_key}',
+                              delete_entity_url=f'/admin/delete/member?key={composite_key}',
                               context=context)
         
 @bp.route('/update/<table_id>', methods=['POST'])
@@ -183,5 +183,25 @@ def update_entity_save_json(context=None, table_id=None):
     
     response.headers['HX-Trigger'] = json.dumps({
         "showMessage": { "value" : f"item was saved.", "target": "body" }
+    })
+    return response
+
+@bp.route('/delete/member', methods=['POST'])
+@auth.login_required
+def delete_entity_save_json(context=None):
+
+    composite_key_str = request.args.get('key', None)
+    composite_key = eval(composite_key_str) if composite_key_str else None
+    es = EntityStore()
+    entity_to_edit = es.get_item_by_composite_key(composite_key)
+    
+    if not entity_to_edit:
+        abort(404, "Entity not found")
+
+    es.delete_item(entity_to_edit)
+    response=make_response('Item deleted successfully.')
+    
+    response.headers['HX-Trigger'] = json.dumps({
+        "showMessage": { "value" : f"item was deleted.", "target": "body" }
     })
     return response
