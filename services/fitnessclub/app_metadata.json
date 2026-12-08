@@ -92,6 +92,7 @@
       "icon": "bi bi-person",
       "visible_when" : "is_coach",
       "children": [
+        { "kind": "link", "label": "Manage Members", "icon": "bi bi-people", "action": { "hx_get": "/admin/members", "hx_target": "#content", "hx_swap": "innerHTML" } },
         { "kind": "link", "label": "Teams", "icon": "bi bi-people-fill", 
         "major_view": true, "action": { "hx_get": "/teams", "hx_target": "#content", "hx_swap": "innerHTML" } },
         {
@@ -116,7 +117,6 @@
       "icon": "bi bi-shield-lock",
       "visible_when": "member_admin",
       "children": [
-        { "kind": "link", "label": "Manage Members", "icon": "bi bi-people", "action": { "hx_get": "/admin/members", "hx_target": "#content", "hx_swap": "innerHTML" } },
         { "kind": "link", "label": "Impersonate", "icon": "bi bi-person-vcard", "action": { "hx_get": "/impersonate", "hx_target": "#modals-here", "hx_swap": "innerHTML" } },
         { "kind": "link", "label": "Log Level", "icon": "bi bi-bug", "action": { "hx_get": "/sys/log-level/dialog", "hx_target": "#modals-here", "hx_swap": "innerHTML" } }
       ]

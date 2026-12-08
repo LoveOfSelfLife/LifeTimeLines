@@ -27,7 +27,8 @@ class MemberEntity (EntityObject):
             "email_consent", 
             "image_url", 
             "role", 
-            "on_the_fly_workout"]
+            "on_the_fly_workout"
+            ]
     key_field="id"
     partition_field="app"
     schema = member_schema
@@ -121,7 +122,6 @@ def member_allows_on_the_fly_workout(member_id):
     # admins always have access; otherwise it's an opt-in per-member flag, defaulting to False
     if is_member_an_admin(member_id):
         return True
-    return True
     members_registry = MembershipRegistry()
     member = members_registry.get_member(member_id)
     return bool(member.get('on_the_fly_workout', False)) if member else False

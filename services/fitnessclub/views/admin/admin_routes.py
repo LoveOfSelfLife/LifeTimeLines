@@ -4,13 +4,15 @@ import json
 from flask import abort, jsonify, make_response, render_template, request, redirect, session, url_for
 from common.blueprint import create_blueprint
 from common.card_presentation import build_card_views
+from common.coach_team_entity import get_coachs_team_members, get_coachs_teams
 from common.list_presentation import listing_fields
 from common.auth import auth
 from common.env_context import Env
 from common.entities_getter import delete_entity
 from common.filter_funcs import get_entity_view_from_request, get_filter_terms_from_request
+from common.roles_service import is_member_client, is_member_coach
 from common.template_renderer import hx_render_template
-from common.member_entity import MemberEntity, get_member_id_from_user_context
+from common.member_entity import MemberEntity, get_member_id_from_user_context, is_member_an_admin
 from common.utils import generate_id
 from common.entity_store import EntityStore, get_entity_obj_from_entity_name
 from common.entities_getter import get_entities
@@ -40,6 +42,7 @@ def members(context=None):
     filter_terms = get_filter_terms_from_request('MemberTable')
     member_id = get_member_id_from_user_context(context)
     entities = get_entities('MemberTable', fields_to_display, filter_terms, partition_key=get_current_app_id(), member_id=member_id)
+    entities = filter_members_by_member_role(member_id, entities)
     return render_member_listing_template(context, 'MemberTable', page, view, page_size, fields_to_display, filter_terms, entities)
 
 def render_member_listing_template(context, entity_name, page, view, page_size, fields_to_display, filter_terms, entities):
@@ -88,6 +91,19 @@ def render_member_listing_template(context, entity_name, page, view, page_size, 
         context=context
     )
 
+def filter_members_by_member_role(member_id, entities):
+    # if I'm a client, then I should not even be here, so I see nothing
+    # If I'm a coach, then I should see only the members that are on my teams
+    # If I'm an admin, then I should see all members
+    if is_member_an_admin(member_id):
+        return entities
+    elif is_member_coach(member_id):
+        members_on_the_coachs_teams = get_coachs_team_members(member_id)
+        members_list = [e for e in entities if e.get('entity', {}).get('id') in { m.get('member_id') for m in members_on_the_coachs_teams } ]
+        return members_list
+    else:
+        # if the member is not a client, coach, or admin, then they should not see any entities.
+        return []
 
 @bp.route('/edit')
 @auth.login_required
