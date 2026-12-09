@@ -1,0 +1,53 @@
+<!-- invite_view.html: read-only invite modal content -->
+<div class="modal-dialog modal-lg modal-dialog-scrollable">
+  <div class="modal-content invite-view-modal-content">
+    <div class="modal-header">
+      <h5 class="modal-title">
+        <i class="bi bi-people-fill me-2"></i>{{ invite.name }}
+      </h5>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+    </div>
+    {# fields = ["id", "app", "member_name", "coach_id", "team_id", "invite_url", "status", "created_ts", "used_or_expired_ts", "member_id", "is_for_coach"] #}
+    <div class="modal-body">
+      <div class="invite-view-panel mb-3">
+        <div class="invite-view-label">Invitation for new member</div>
+        <div>{{ invite.get('member_name') or '—' }}</div>
+        <div class="invite-view-label mt-3">Team</div>
+        <div>{{ team.get('name') or '—' }}</div>
+        <div class="invite-view-label mt-3">Status</div>
+        <div>{{ invite.get('status') or '—' }}</div>
+        <div class="invite-view-label mt-3">Invite URL</div>
+        <div>{{ invite.get('invite_url') or '—' }}</div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .invite-view-modal-content {
+    background: linear-gradient(180deg, rgba(47, 74, 88, 0.98), rgba(29, 45, 55, 0.98));
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+  }
+  .invite-view-panel {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 0.5rem;
+    padding: 1rem;
+  }
+  .invite-view-label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: rgba(255, 255, 255, 0.6);
+  }
+  .invite-view-item {
+    padding: 0.35rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .invite-view-item:last-child { border-bottom: none; }
+</style>

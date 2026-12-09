@@ -340,4 +340,7 @@ class EntityStore :
 
 
 def get_entity_obj_from_entity_name(entity_name):
-    return EntityObject.get_entity_class_from_table_name(entity_name)()
+    try:
+        return EntityObject.get_entity_class_from_table_name(entity_name)()
+    except Exception as e:
+        raise Exception(f"Failed to get entity object for entity name '{entity_name}': {str(e)}")

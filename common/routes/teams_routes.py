@@ -6,19 +6,19 @@ from common.app_info import get_current_app_id
 from common.blueprint import create_blueprint
 from common.auth import auth
 from common.card_presentation import build_card_views
-from common.coach_team_entity import assign_coach_to_team, remove_coach_from_team
+from common.coach_team_entity import assign_coach_to_team, get_coachs_teams, remove_coach_from_team
 
-from common.entities_getter import delete_entity, filter_entities_by_member_role, get_entities
+from common.entities_getter import delete_entity, get_entities
 from common.entity_store import EntityStore
 from common.filter_funcs import get_entity_view_from_request, get_filter_terms_from_request
 from common.list_presentation import listing_fields
-from common.member_entity import get_member_id_from_user_context, get_members_list
-from common.roles_service import get_member_role
+from common.member_entity import get_member_id_from_user_context, get_members_list, is_member_an_admin
+from common.roles_service import get_member_role, get_primary_team_id_for_context, is_member_coach
 from common.team_entity import TeamEntity, get_team_by_id, get_teams_list, save_team
 from common.template_renderer import hx_render_template
 
 from datetime import datetime
-from common.coach_team_entity import get_team_coaches
+from common.coach_team_entity import get_team_coaches, get_coachs_teams
 from common.member_team_entity import get_team_members, get_members_teams
 from common.member_team_entity import add_member_to_team
 from common.member_team_entity import remove_member_from_team
@@ -49,7 +49,7 @@ def teams_listing2(context=None, member_id=None, page=1, filter_terms=None):
     view = get_entity_view_from_request(TeamEntity.table_name)
     fields_to_display = listing_fields(TeamEntity.list_presentation)
     entities = get_entities(TeamEntity.table_name, fields_to_display, filter_terms, partition_key=get_current_app_id(), member_id=member_id)
-    entities = filter_entities_by_member_role(member_id, entities)
+    entities = filter_teams_by_member_role(member_id, entities)
     target = request.args.get('target', None)
     page_size = 100  # Define the number of entities per page
     total_pages = (len(entities) + page_size - 1) // page_size
@@ -110,10 +110,28 @@ def teams_listing2(context=None, member_id=None, page=1, filter_terms=None):
     )
     return hx_render_template(template_file_name, **template_data)
 
+def filter_teams_by_member_role(member_id, entities):
+    # If I'm a coach, then I should see teams that I am a coach for
+    # If I'm an admin, then I should see all teams.
+    if is_member_an_admin(member_id):
+        # admins can see all entities, so no filtering needed
+        return entities
+    elif is_member_coach(member_id):
+        coachs_teams = get_coachs_teams(member_id)
+        coachs_team_ids = [t.get('team_id') for t in coachs_teams]
+        teams_entities = [e for e in entities if e.get('entity', {}).get('id') in coachs_team_ids]
+        return teams_entities
+    else:
+        # if the member is not a client, coach, or admin, then they should not see any entities.
+        return []
+
 @bp.route('/create', methods=['GET', 'POST'])
 @auth.login_required
 def create_team(context=None):
     """Create a new team"""
+    member_id = get_member_id_from_user_context(context)
+    if not member_id:
+        abort(401)
     if request.method == 'POST':
 
         team_data = {
@@ -127,6 +145,7 @@ def create_team(context=None):
         
         try:
             save_team(team_data)
+            assign_coach_to_team(member_id, team_data['id'])
             response = make_response(teams_listing2(context=context))
             response.headers['HX-Trigger'] = json.dumps({
                 "showMessage": {"value": f"Team '{team_data['name']}' created successfully", "target": "body"}
@@ -181,13 +200,16 @@ def edit_team(context=None):
 @auth.login_required
 def save_team_changes(team_id, context=None):
     """Save edits to a team's name, location and description"""
+    member_id = get_member_id_from_user_context(context)
     team = get_team_by_id(team_id)
     if not team:
         return "Team not found", 404
 
     name = (request.form.get('name') or '').strip()
     if not name:
-        return hx_render_template('admin/manage_team.html', team=team, error='Team name is required',
+        return hx_render_template('admin/manage_team.html', team=team, 
+                                  is_admin=is_member_an_admin(member_id),
+                                  error='Team name is required',
                                   **_team_membership_data(team_id), context=context)
 
     team_data = dict(team)
@@ -200,7 +222,9 @@ def save_team_changes(team_id, context=None):
     try:
         save_team(team_data)
     except Exception as e:
-        return hx_render_template('admin/manage_team.html', team=team, error=str(e),
+        return hx_render_template('admin/manage_team.html', team=team, 
+                                  is_admin=is_member_an_admin(member_id),
+                                  error=str(e),
                                   **_team_membership_data(team_id), context=context)
 
     response = make_response(teams_listing2(context=context))
@@ -239,8 +263,11 @@ def manage_team(team_id, context=None):
 def manage_team2(team_id, context=None):
     """Manage team members and coaches"""
     team = get_team_by_id(team_id)
+    member_id = get_member_id_from_user_context(context)
+    is_admin = is_member_an_admin(member_id)
     return hx_render_template('admin/manage_team.html',
                               team=team,
+                              is_admin=is_admin,
                               **_team_membership_data(team_id),
                               context=context)
 
@@ -394,9 +421,19 @@ def select_team(context=None):
     selected_team = next((t for t in coach_teams if t['id'] == team_id), None)
     team_name = selected_team['name'] if selected_team else team_id
     
-    response = make_response('')
+    # The member badge is swapped out-of-band; the client re-renders the current major view on teamChanged
+    from flask import render_template
+    from common.app_info import get_current_app_metadata
+    from common.member_entity import MembershipRegistry
+    from common.roles_service import get_member_role_context
+    badge = render_template('_member_badge.html',
+                            app_metadata=get_current_app_metadata(),
+                            member=MembershipRegistry().get_member(member_id),
+                            role_context=get_member_role_context(member_id),
+                            oob=True)
+    response = make_response(badge)
     response.headers['HX-Trigger'] = json.dumps({
-        "showMessage": {"value": f"Switched to team: {team_name}", "target": "body"}
+        "showMessage": {"value": f"Switched to team: {team_name}", "target": "body"},
+        "teamChanged": {"team_id": team_id}
     })
-    response.headers['HX-Refresh'] = 'true'  # Refresh the page to update menu and context
     return response

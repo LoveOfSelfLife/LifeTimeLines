@@ -20,7 +20,7 @@ from common.fitness.edit_workout_object import bring_up_workouts_builder
 from common.fitness.programs import get_last_workout_instance_for_workout
 from common.fitness.programs import get_last_workout_instance_for_workout
 from common.fitness.home_page_view import render_home_page_workout
-from common.fitness.workout_state import get_active_workout_state, update_active_workout_state, get_last_section, set_last_section as set_last_section_cache, clear_last_section, get_last_exercise_index, set_last_exercise_index as set_last_exercise_index_cache, get_exercise_parameters, set_exercise_parameter, member_id_from_workout_instance_key
+from common.fitness.workout_state import set_last_add_to_workout_choice, get_active_workout_state, update_active_workout_state, get_last_section, set_last_section as set_last_section_cache, clear_last_section, get_last_exercise_index, set_last_exercise_index as set_last_exercise_index_cache, get_exercise_parameters, set_exercise_parameter, member_id_from_workout_instance_key
 from common.fitness.exercise_alternatives import find_slot, perform_exercise_swap, record_exercise_swap
 from common.fitness.exercise_onthefly import record_exercise_removal, record_exercise_addition, record_alternative_changes, shift_alternative_changes
 from common.entities_getter import PROGRAM_MULTI_SELECT_SESSION_KEY
@@ -43,21 +43,25 @@ from common.fitness.exercise_history_analytics import workout_rows
 from common.fitness.exercise_analytics_db import on_workout_instance_deleted, on_workout_instance_saved
 from common.fitness.entity_constants import WORKOUT_ENTITY_NAME, WORKOUT_INSTANCE_ENTITY_NAME, WORKOUT_SECTIONS
 
+def get_standard_workout_sections():
+    """Get the standard workout sections used for all workouts."""
+    return [
+        {'name':'Warmup', 'section_type':'warmup', 'exercises':[]},
+        {'name':'Core', 'section_type':'core', 'exercises':[]},
+        {'name':'Power', 'section_type':'power', 'exercises':[]},            
+        {'name':'Combination', 'section_type':'combination', 'exercises':[]},
+        {'name':'Strength A', 'section_type':'strength', 'exercises':[]},
+        {'name':'Strength B', 'section_type':'strength', 'exercises':[]},
+        {'name':'Balance', 'section_type':'balance', 'exercises':[]},
+        {'name':'Cardio', 'section_type':'cardio', 'exercises':[]}
+    ]
+
 def new_workout(name='New Workout'):
     wid = str(uuid.uuid4())
     w = {
         'id': wid,
         'name': name,
-        WORKOUT_SECTIONS: [
-            {'name':'Warmup', 'section_type':'warmup', 'exercises':[]},
-            {'name':'Core', 'section_type':'core', 'exercises':[]},
-            {'name':'Power', 'section_type':'power', 'exercises':[]},            
-            {'name':'Combination', 'section_type':'combination', 'exercises':[]},
-            {'name':'Strength A', 'section_type':'strength', 'exercises':[]},
-            {'name':'Strength B', 'section_type':'strength', 'exercises':[]},
-            {'name':'Balance', 'section_type':'balance', 'exercises':[]},
-            {'name':'Cardio', 'section_type':'cardio', 'exercises':[]}
-        ]
+        WORKOUT_SECTIONS: get_standard_workout_sections()
     }
     return MemberWorkoutDefinitionEntity(w)
 # ──────────────────────────────────────────────────
@@ -960,6 +964,107 @@ def add_exercise(context=None, workout_id=None):
     _add_exercise_to_workout(w, ex, preferred_section=preferred_section)
     set_cache_value('current_workout', w)
     return workout_canvas2(context, workout_id)
+
+
+# ── Add Exercise to Workout (from Exercise Listing) ──────────────────────────────────────────────────────
+
+def _add_to_workout_response(message, success=False):
+    """Empty HTMX response that toasts the message and, on success, closes the shared modal."""
+    response = make_response('')
+    triggers = {'showMessage': {'value': message, 'target': 'body'}}
+    if success:
+        triggers['closeModal'] = True
+    response.headers['HX-Trigger'] = json.dumps(triggers)
+    return response
+
+@bp.route('/add-exercise-to-workout', methods=['POST'])
+@auth.login_required
+def add_exercise_to_workout(context=None):
+    """Add an exercise to a workout directly from the exercise listing view.
+    
+    Request params:
+    - exercise_key: composite key of the exercise to add
+    - workout_id: ID of the workout to add to
+    - section_name: name of the section to add the exercise to
+    - create_new_workout_name: (optional) name for a new workout to create
+    
+    Responds with HX-Trigger events: showMessage always, plus closeModal on success.
+    """
+    member_id = get_member_id_from_user_context(context)
+    if not member_id:
+        abort(401)
+    
+    exercise_key_str = request.form.get('exercise_key') or request.args.get('exercise_key')
+    workout_id = request.form.get('workout_id') or request.args.get('workout_id')
+    section_name = request.form.get('section_name') or request.args.get('section_name')
+    create_new_workout_name = request.form.get('create_new_workout_name') or request.args.get('create_new_workout_name')
+    
+    if not exercise_key_str or not section_name:
+        abort(400, 'exercise_key and section_name are required')
+    
+    # Get the exercise
+    try:
+        exercise_key = literal_eval(exercise_key_str)
+    except (ValueError, SyntaxError):
+        abort(400, 'Invalid exercise_key format')
+    
+    es = EntityStore()
+    exercise = es.get_item_by_composite_key(exercise_key)
+    if not exercise:
+        return _add_to_workout_response('Exercise not found')
+    
+    # Handle new workout creation
+    if create_new_workout_name:
+        # Create a new workout with the standard sections
+        workout = new_workout(create_new_workout_name)
+        workout['created_by'] = member_id
+        workout['created_ts'] = datetime.now().isoformat()
+        workout['updated_by'] = member_id
+        workout['updated_ts'] = datetime.now().isoformat()
+        
+        # Add exercise to the specified section
+        _add_exercise_to_workout(workout, exercise, preferred_section=section_name)
+        
+        # Save the workout to storage
+        es.upsert_item(workout)
+        
+        set_last_add_to_workout_choice(member_id, workout['id'], section_name)
+        return _add_to_workout_response(
+            f'Added {exercise.get("name", "exercise")} to new workout "{create_new_workout_name}"', success=True)
+    
+    elif workout_id:
+        # Add to existing workout
+        # Get the workout from storage
+        workout_entity = MemberWorkoutDefinitionEntity()
+        workout = get_entity(workout_entity.get_table_name(), workout_id)
+        if not workout:
+            return _add_to_workout_response('Workout not found')
+        
+        # Verify member owns the workout
+        if member_id not in (workout.get('created_by'), workout.get('assigned_to_member_id')):
+            return _add_to_workout_response('You do not have permission to edit this workout')
+        
+        # Add the exercise to the specified section
+        section = next((s for s in workout.get(WORKOUT_SECTIONS, []) if s['name'] == section_name), None)
+        
+        if section is None:
+            return _add_to_workout_response(f'Section "{section_name}" not found in workout')
+        section['exercises'].append({
+            'id': exercise['id'],
+            'parameters': get_initial_params_for_exercise()
+        })
+        
+        # Update the workout in storage
+        workout['updated_by'] = member_id
+        workout['updated_ts'] = datetime.now().isoformat()
+        es.upsert_item(workout)
+        
+        set_last_add_to_workout_choice(member_id, workout_id, section_name)
+        return _add_to_workout_response(
+            f'Added {exercise.get("name", "exercise")} to "{workout.get("name")}" - {section_name}', success=True)
+    
+    else:
+        return _add_to_workout_response('Choose a workout')
 
 
 @bp.route('/builder/<workout_id>/add-multiple', methods=['POST'])

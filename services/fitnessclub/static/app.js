@@ -63,6 +63,14 @@ document.addEventListener('htmx:load', function (event) {
   }
 });
 
+// Remember the last major view (elements marked data-major-view) so a team switch can re-render it in place; the URL stays '/'.
+window.currentMajorView = '/';
+document.addEventListener('htmx:afterOnLoad', e => {
+  if (e.target.dataset && e.target.dataset.majorView) window.currentMajorView = e.target.dataset.majorView;
+});
+document.addEventListener('teamChanged', () =>
+  htmx.ajax('GET', window.currentMajorView, { target: '#content', swap: 'innerHTML show:top' }));
+
 function initSortables() {
   console.log('initSortables called');
   if (window.controlDragActive === undefined) {

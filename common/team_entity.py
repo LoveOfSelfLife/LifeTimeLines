@@ -1,3 +1,4 @@
+
 from common.entity_store import EntityObject
 from common.app_info import get_current_app_id
 def team_default_image_url():
@@ -35,9 +36,9 @@ def get_teams_list():
     return teams
 
 def get_team_by_id(team_id):
-    from common.entity_store import EntityStore
-    es = EntityStore()
-    team = es.get_item(TeamEntity({"app": get_current_app_id(), "id": team_id}))
+    from common.entities_getter import get_entity
+    # we should use entity cache, not always fetch from the entity store
+    team = get_entity(TeamEntity.table_name, team_id, get_current_app_id())
     return team
 
 def save_team(team_data):

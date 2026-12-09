@@ -1,7 +1,6 @@
 <!-- dashboard.html -->
 {# New home page template with three main sections #}
 <div class="home-dashboard">
-    <!-- dashboard.html -->
     <div class="container-fluid">
         {# Header #}
         <div class="row mb-1">
@@ -9,7 +8,9 @@
                 <div class="welcome-header">
                     {# <h1 class="display-6 fw-bold mb-2">Welcome back, {{ member.name }}!</h1> #}
                     <h2 class="display-6 fw-bold">Fitness Dashboard</h2>
-                    {# <p class="lead text-light opacity-75">Here's your fitness dashboard</p> #}
+                    {% if member_role == 'coach' %}
+                    <p class="lead text-bold opacity-75">Team: {{ team_name }}</p>
+                    {% endif %}
                 </div>
             </div>
         </div>

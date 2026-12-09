@@ -19,7 +19,7 @@ from common.entity_store import EntityStore, get_entity_obj_from_entity_name
 from common.favorites_entity import toggle_entity_favorite
 from common.filter_funcs import get_entity_view_from_request, get_filter_terms_from_request
 from common.impersonation import get_impersonated_member_id, start_impersonation, stop_impersonation
-from common.member_entity import MemberEntity, get_member_id_from_user_context, get_members_list
+from common.member_entity import MemberEntity, get_member_id_from_user_context
 from common.roles_service import get_member_role
 from common.team_entity import get_team_by_id, get_teams_list, save_team
 from common.template_renderer import hx_render_template
@@ -139,7 +139,7 @@ def edit_entity(context=None):
                               errors={},
                               upload_file_url=f'/sys/upload/{table_id}',
                               update_entity_url=f'/admin/update/{table_id}?key={composite_key}',
-                              delete_entity_url=f'/admin/delete/{table_id}?key={composite_key}',
+                              delete_entity_url=f'/admin/delete/member?key={composite_key}',
                               context=context)
         
 @bp.route('/update/<table_id>', methods=['POST'])
@@ -183,5 +183,25 @@ def update_entity_save_json(context=None, table_id=None):
     
     response.headers['HX-Trigger'] = json.dumps({
         "showMessage": { "value" : f"item was saved.", "target": "body" }
+    })
+    return response
+
+@bp.route('/delete/member', methods=['POST'])
+@auth.login_required
+def delete_entity_save_json(context=None):
+
+    composite_key_str = request.args.get('key', None)
+    composite_key = eval(composite_key_str) if composite_key_str else None
+    es = EntityStore()
+    entity_to_edit = es.get_item_by_composite_key(composite_key)
+    
+    if not entity_to_edit:
+        abort(404, "Entity not found")
+
+    es.delete_item(entity_to_edit)
+    response=make_response('Item deleted successfully.')
+    
+    response.headers['HX-Trigger'] = json.dumps({
+        "showMessage": { "value" : f"item was deleted.", "target": "body" }
     })
     return response

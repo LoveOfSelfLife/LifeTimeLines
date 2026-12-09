@@ -39,12 +39,19 @@
     "onmouseout": "this.style.backgroundColor=''; this.style.transform='scale(1)'",
     "action": { "hx_get": "/home"}
   },
+  "team_selector": {
+    "enabled": true,
+    "id": "teamDropdown",
+    "empty_label": "Select Team",
+    "icon": "bi bi-people-fill",
+    "action": { "hx_post": "/teams/select", "team_id_field": "team_id" }
+  },
   "navigation": [
     {
       "kind": "link",
       "label": "Calendar",
       "icon": "bi bi-list-check",
-      "action": { "hx_get": "/calendar" }
+      "major_view": true, "action": { "hx_get": "/calendar" }
     },
     {
       "kind": "dropdown",
@@ -56,15 +63,6 @@
         { "kind": "link", "label": "Members", "icon": "bi bi-people", "action": { "hx_get": "/members" } }
       ]
     },
-    {
-      "kind": "team_selector",
-      "id": "teamDropdown",
-      "label": "Select Team",
-      "empty_label": "Select Team",
-      "icon": "bi bi-people-fill",
-      "visible_when": "can_select_team",
-      "action": { "hx_post": "/teams/select", "team_id_field": "team_id", "hx_swap": "innerHTML show:top" }
-    },    
     {
       "kind": "dropdown",
       "label": "Settings",

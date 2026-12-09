@@ -1,0 +1,31 @@
+<div id="member-badge"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% if app_metadata.member_badge.enabled and member and member.name %}
+{% set mb = app_metadata.member_badge %}
+{% set ts = app_metadata.team_selector %}
+{% set badge_team = role_context.current_team.name if role_context.current_team else (ts.empty_label if role_context.is_coach else '') %}
+{% if role_context.is_coach %}
+<div class="dropdown">
+  <span class="{{ mb.class }} dropdown-toggle" id="{{ ts.id }}" role="button" data-bs-toggle="dropdown" aria-expanded="false"
+        style="{{ mb.style }}"
+        onmouseover="{{ mb.onmouseover }}"
+        onmouseout="{{ mb.onmouseout }}">
+    <i class="{{ mb.icon_class }}"></i>{{ member.name }}{% if badge_team %} <span class="opacity-75 mx-1">&middot;</span> {{ badge_team }}{% endif %}
+  </span>
+  <ul class="dropdown-menu" aria-labelledby="{{ ts.id }}">
+    {% for team in role_context.available_teams %}
+    <li><a class="dropdown-item{% if role_context.current_team and role_context.current_team.id == team.id %} active{% endif %}" role="button" hx-post="{{ ts.action.hx_post }}" hx-vals='{{ {ts.action.team_id_field: team.id} | tojson }}' hx-swap="none">{{ team.name }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<span class="{{ mb.class }}"
+      style="{{ mb.style }}"
+      data-major-view="{{ mb.action.hx_get }}"
+      hx-get="{{ mb.action.hx_get }}" hx-target="{{ mb.action.hx_target | default('#content') }}" hx-swap="{{ mb.action.hx_swap | default('innerHTML') }}"
+      onmouseover="{{ mb.onmouseover }}"
+      onmouseout="{{ mb.onmouseout }}">
+  <i class="{{ mb.icon_class }}"></i>{{ member.name }}{% if badge_team %} <span class="opacity-75 mx-1">&middot;</span> {{ badge_team }}{% endif %}
+</span>
+{% endif %}
+{% endif %}
+</div>

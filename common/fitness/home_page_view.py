@@ -100,7 +100,7 @@ def render_home_page_workout(member, current_state, context=None):
         context=context
     )
 
-def render_finishing_workout_page(member, current_state):
+def render_finishing_workout_page(member, current_state, context):
     workout_instance_key = current_state.get('workout_instance_key', None)
     program_key = current_state.get('program_key', None)
     workout_started_ts = current_state.get('time_workout_started', None)
@@ -163,7 +163,8 @@ def render_finishing_workout_page(member, current_state):
         active_workout=False,
         purpose_of_parameter_edit='finishing_workout_next_time',
         workout_definition_key=None,
-        rs=rm_spaces
+        rs=rm_spaces, 
+        context=context
     )
 
 def get_next_workout_event(events, member_id):

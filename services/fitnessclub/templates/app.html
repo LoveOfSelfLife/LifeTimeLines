@@ -25,33 +25,24 @@
 <body>
   <nav class="navbar navbar-expand-lg navbar-dark fixed-top">
     <div class="container-fluid">
-      <a class="navbar-brand" hx-get="{{ app_metadata.brand.action.hx_get }}" 
+      <a class="navbar-brand" data-major-view="{{ app_metadata.brand.action.hx_get }}" hx-get="{{ app_metadata.brand.action.hx_get }}" 
                               {% if app_metadata.brand.action.hx_target %} hx-target="{{ app_metadata.brand.action.hx_target }}" {% else %} hx-target="#content" {% endif %}
                               {% if app_metadata.brand.action.hx_swap %} hx-swap="{{ app_metadata.brand.action.hx_swap }}" {% else %} hx-swap="innerHTML" {% endif %}
       >
         {{ app_metadata.brand.icon }} {{ app_metadata.brand.text }}{% if app_metadata.brand.show_version %} {{ version_info.version }}{% endif %}
       </a>
-      {% if app_metadata.member_badge.enabled and member and member.name %}
-      <span class="{{ app_metadata.member_badge.class }}"
-            style="{{ app_metadata.member_badge.style }}"
-
-            hx-get="{{ app_metadata.member_badge.action.hx_get }}" hx-target="{{ app_metadata.member_badge.action.hx_target | default('#content') }}" hx-swap="{{ app_metadata.member_badge.action.hx_swap | default('innerHTML') }}"
-            onmouseover="{{ app_metadata.member_badge.onmouseover }}"
-            onmouseout="{{ app_metadata.member_badge.onmouseout }}">
-        <i class="{{ app_metadata.member_badge.icon_class }}"></i>{{ member.name }}
-      </span>
-      {% endif %}
+      {% include '_member_badge.html' %}
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div class="collapse navbar-collapse" id="navbarNav">
         <ul class="navbar-nav ms-auto">
           {% for item in app_metadata.navigation %}
-          {% set visible = not item.visible_when or (item.visible_when == 'member_name' and member and member.name) or (item.visible_when == 'member_admin' and member and member.admin) or (item.visible_when == 'can_select_team' and role_context.can_select_team) %}
+          {% set visible = not item.visible_when or (item.visible_when == 'member_name' and member and member.name) or (item.visible_when == 'member_admin' and member and member.admin) or (item.visible_when == 'can_select_team' and role_context.can_select_team) or (item.visible_when == 'is_coach' and role_context.is_coach) %}
           {% if visible %}
             {% if item.kind == 'link' %}
           <li class="nav-item">
-            <a class="nav-link"{% if item.action.hx_get %} hx-get="{{ item.action.hx_get }}"{% endif %}{% if item.action.hx_post %} hx-post="{{ item.action.hx_post }}"{% endif %}{% if item.action.href %} href="{{ item.action.href }}"{% endif %}{% if item.action.hx_get or item.action.hx_post %} hx-target="{{ item.action.hx_target | default('#content') }}" hx-swap="{{ item.action.hx_swap | default('innerHTML') }}"{% endif %}>
+            <a class="nav-link"{% if item.major_view %} data-major-view="{{ item.action.hx_get }}"{% endif %}{% if item.action.hx_get %} hx-get="{{ item.action.hx_get }}"{% endif %}{% if item.action.hx_post %} hx-post="{{ item.action.hx_post }}"{% endif %}{% if item.action.href %} href="{{ item.action.href }}"{% endif %}{% if item.action.hx_get or item.action.hx_post %} hx-target="{{ item.action.hx_target | default('#content') }}" hx-swap="{{ item.action.hx_swap | default('innerHTML') }}"{% endif %}>
               {% if item.icon %}<i class="{{ item.icon }}"></i> {% endif %}{{ item.label }}
             </a>
           </li>
@@ -69,20 +60,9 @@
                 {% elif child.kind == 'header' %}
               <li><h6 class="dropdown-header">{{ child.label }}</h6></li>
                 {% else %}
-              <li><a class="dropdown-item"{% if child.action.hx_get %} hx-get="{{ child.action.hx_get }}"{% endif %}{% if child.action.hx_post %} hx-post="{{ child.action.hx_post }}"{% endif %}{% if child.action.href %} href="{{ child.action.href }}"{% endif %}{% if child.action.hx_target %} hx-target="{{ child.action.hx_target }}"{% endif %}{% if child.action.hx_swap %} hx-swap="{{ child.action.hx_swap }}"{% endif %}>{% if child.icon %}<i class="{{ child.icon }}"></i> {% endif %}{{ child.label }}</a></li>
+              <li><a class="dropdown-item"{% if child.major_view %} data-major-view="{{ child.action.hx_get }}"{% endif %}{% if child.action.hx_get %} hx-get="{{ child.action.hx_get }}"{% endif %}{% if child.action.hx_post %} hx-post="{{ child.action.hx_post }}"{% endif %}{% if child.action.href %} href="{{ child.action.href }}"{% endif %}{% if child.action.hx_target %} hx-target="{{ child.action.hx_target }}"{% endif %}{% if child.action.hx_swap %} hx-swap="{{ child.action.hx_swap }}"{% endif %}>{% if child.icon %}<i class="{{ child.icon }}"></i> {% endif %}{{ child.label }}</a></li>
                 {% endif %}
               {% endif %}
-              {% endfor %}
-            </ul>
-          </li>
-            {% elif item.kind == 'team_selector' %}
-          <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" id="{{ item.id }}" role="button" data-bs-toggle="dropdown">
-              {% if item.icon %}<i class="{{ item.icon }}"></i> {% endif %}{% if role_context.current_team %}{{ role_context.current_team.name }}{% else %}{{ item.empty_label }}{% endif %}
-            </a>
-            <ul class="dropdown-menu" aria-labelledby="{{ item.id }}">
-              {% for team in role_context.available_teams %}
-              <li><a class="dropdown-item" hx-post="{{ item.action.hx_post }}" hx-vals='{{ {item.action.team_id_field: team.id} | tojson }}' hx-target="{{ item.action.hx_target }}" hx-swap="{{ item.action.hx_swap }}">{{ team.name }}</a></li>
               {% endfor %}
             </ul>
           </li>
@@ -142,5 +122,14 @@
       </div>
     </div>
   </div>
+  {% with messages = get_flashed_messages() %}
+  {% if messages %}
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        showToast({{ messages[0] | tojson }});
+      });
+    </script>
+  {% endif %}
+{% endwith %}
 </body>
 </html>

@@ -130,6 +130,13 @@ def get_current_team_context(member_id):
     # Admin or no team context
     return None
 
+def get_members_curent_team():
+    """Get the current team for a member based on their context"""
+    team_id = get_primary_team_id_for_context()
+    if team_id:
+        return get_team_by_id(team_id)
+    return None
+
 def get_accessible_members_for_context(member_id):
     """
     Get list of members accessible to the current member based on team context:
@@ -202,5 +209,6 @@ def get_member_role_context(member_id):
         available_teams = get_teams_managed_by_coach(member_id)
         context['available_teams'] = available_teams
         context['can_select_team'] = len(available_teams) > 1
+        context['is_coach'] = True
     
     return context

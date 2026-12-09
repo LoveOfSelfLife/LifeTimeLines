@@ -10,6 +10,7 @@ member_schema = {
         "mobile",
         "sms_consent",
         "email_consent",
+        "on_the_fly_workout",
         "image_url", 
         "role",
         "app"
@@ -33,7 +34,7 @@ member_schema = {
 		},
 		"role": {
 			"type": "string",
-			"propertyOrder": 10,
+			"propertyOrder": 12,
 			"default": "client",
 			"enum": ["client", "coach"]
 		},
@@ -41,7 +42,7 @@ member_schema = {
 			"type": "string",
             "readOnly": True,
             "default": "",
-            "propertyOrder": 11
+            "propertyOrder": 13
 		},
         "short_name": {
             "type": "string",
@@ -67,10 +68,14 @@ member_schema = {
             "type": "boolean",
             "propertyOrder": 7
         },
+        "on_the_fly_workout": {
+            "type": "boolean",
+            "propertyOrder": 8
+        },        
         "image_url": {
             "type": "string",
             "format": "url",
-            "propertyOrder": 8,
+            "propertyOrder": 9,
             "options": {
                 "upload": {
                     "upload_handler": "realUploadHandler"
