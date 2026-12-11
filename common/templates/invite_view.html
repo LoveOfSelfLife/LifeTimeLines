@@ -1,23 +1,71 @@
-<!-- invite_view.html: read-only invite modal content -->
+<!-- invite_new.html -->
 <div class="modal-dialog modal-lg modal-dialog-scrollable">
   <div class="modal-content invite-view-modal-content">
     <div class="modal-header">
       <h5 class="modal-title">
-        <i class="bi bi-people-fill me-2"></i>{{ invite.name }}
+        <i class="bi bi-envelope-paper-fill me-2"></i>Invitation for {{ invite.get('intended_member_name') or 'new member' }}
       </h5>
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
     </div>
-    {# fields = ["id", "app", "member_name", "coach_id", "team_id", "invite_url", "status", "created_ts", "used_or_expired_ts", "member_id", "is_for_coach"] #}
+
     <div class="modal-body">
       <div class="invite-view-panel mb-3">
-        <div class="invite-view-label">Invitation for new member</div>
-        <div>{{ invite.get('member_name') or '—' }}</div>
-        <div class="invite-view-label mt-3">Team</div>
-        <div>{{ team.get('name') or '—' }}</div>
-        <div class="invite-view-label mt-3">Status</div>
-        <div>{{ invite.get('status') or '—' }}</div>
-        <div class="invite-view-label mt-3">Invite URL</div>
-        <div>{{ invite.get('invite_url') or '—' }}</div>
+        <div class="d-flex justify-content-between align-items-center">
+          <div class="invite-view-label">Status</div>
+          <span class="badge {{ {'open': 'bg-success', 'expired': 'bg-secondary', 'used': 'bg-primary'}.get(status, 'bg-dark') }}">{{ status|capitalize }}</span>
+        </div>
+
+        <div class="row g-3 mt-1">
+          <div class="col-sm-6">
+            <div class="invite-view-label">Invited</div>
+            <div>{{ invite.get('intended_member_name') or '—' }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="invite-view-label">Coach</div>
+            <div>{{ invite.get('coach_name') or '—' }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="invite-view-label">Team</div>
+            <div>{{ team.get('name') if team else '—' }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="invite-view-label">Created</div>
+            <div>{{ created or '—' }}</div>
+          </div>
+          {% if status == 'used' %}
+          <div class="col-sm-6">
+            <div class="invite-view-label">Used by</div>
+            <div>{{ used_by_name or '—' }}</div>
+          </div>
+          <div class="col-sm-6">
+            <div class="invite-view-label">Used on</div>
+            <div>{{ used or '—' }}</div>
+          </div>
+          {% else %}
+          <div class="col-sm-6">
+            <div class="invite-view-label">{{ 'Expired' if status == 'expired' else 'Expires' }}</div>
+            <div>{{ expires or '—' }}</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="invite-view-panel">
+        {% if status == 'expired' %}
+        <div class="invite-view-label mb-2">This invitation has expired and was never used.</div>
+        {% elif status == 'used' %}
+        <div class="invite-view-label mb-2">This invitation has already been used.</div>
+        {% else %}
+        <div class="invite-view-label mb-2">Invitation link</div>
+        <div class="input-group">
+          <input type="text" class="form-control invite-link-input" value="{{ invite_link }}" readonly>
+          <button type="button" class="btn btn-primary"
+                  onclick="navigator.clipboard.writeText('{{ invite_link }}'); this.textContent = 'Copied!'">
+            <i class="bi bi-clipboard me-1"></i>Copy
+          </button>
+        </div>
+        <div class="invite-view-label mt-2">Paste this link into an email or text message to the person you are inviting.</div>
+        {% endif %}
       </div>
     </div>
 
@@ -45,9 +93,9 @@
     letter-spacing: 0.05em;
     color: rgba(255, 255, 255, 0.6);
   }
-  .invite-view-item {
-    padding: 0.35rem 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  .invite-link-input {
+    font-family: monospace;
+    font-size: 0.85rem;
+    user-select: all;
   }
-  .invite-view-item:last-child { border-bottom: none; }
 </style>
