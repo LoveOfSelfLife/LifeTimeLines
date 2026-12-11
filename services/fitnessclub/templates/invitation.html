@@ -8,8 +8,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}" />
   <meta property="og:title" content="You are invited by your coach you to join Active Friends Club">
   <meta property="og:description" content="Join the team">
-  <meta property="og:image" content="http://localhost:8087/static/images/achieve_goals.png">
-  <meta property="og:url" content="http://localhost:8087/?i={{ invitation_code }}">
+  <meta property="og:image" content="{{ url_for('static', filename='images/achieve_goals.png', _external=True) }}">
+  <meta property="og:url" content="{{ request.url_root.rstrip('/') }}/i={{ invitation_code }}">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">  
 
