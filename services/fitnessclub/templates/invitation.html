@@ -24,11 +24,42 @@
     </div>
   </nav>
 
-  <section class="hero">
+  <section class="invitation-hero">
     <div class="hero-overlay bg-dark text-white">
-      <h1>Welcome Friend</h1>
-      <p>Hi {{ invitee_name }}, you were invited by your coach {{ coach_name }} to join Active Friends Club</p>
-      <a href="/?i={{ invitation_code }}" class="hero-btn">Accept</a>        
+      <style>
+        .invite-card { max-width: 480px; margin: 0 auto; padding: 2.5rem 2rem; text-align: center;
+          background: rgba(255,255,255,0.12); backdrop-filter: blur(10px);
+          border: 1px solid rgba(255,255,255,0.25); border-radius: 20px;
+          box-shadow: 0 10px 40px rgba(0,0,0,0.35); }
+        .invite-card .invite-eyebrow { text-transform: uppercase; letter-spacing: .15em; font-size: .75rem; opacity: .8; margin: 0 0 .5rem; }
+        .invite-card h1 { margin: 0 0 1.5rem; font-size: 2rem; font-weight: 700; }
+        .invite-card .invite-names { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 1.75rem; }
+        .invite-card .invite-row { display: flex; justify-content: space-between; align-items: center;
+          padding: .75rem 1rem; background: rgba(255,255,255,0.1); border-radius: 12px; }
+        .invite-card .invite-label { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; opacity: .75; }
+        .invite-card .invite-value { font-size: 1.1rem; font-weight: 600; }
+        .invite-card .invite-text { margin: 0 0 1.75rem; opacity: .9; }
+        .invite-card .invite-btn { display: block; box-sizing: border-box; width: 100%; padding: .9rem 1.5rem; border-radius: 999px;
+          background: #3b82f6; color: #fff; font-weight: 600; font-size: 1.05rem; text-decoration: none;
+          transition: transform .15s ease, background .15s ease; }
+        .invite-card .invite-btn:hover { background: #2563eb; transform: translateY(-2px); }
+      </style>
+      <div class="invite-card">
+        <p class="invite-eyebrow">You're invited</p>
+        <h1>Join Active Friends Club</h1>
+        <div class="invite-names">
+          <div class="invite-row">
+            <span class="invite-label">Client</span>
+            <span class="invite-value">{{ invitee_name }}</span>
+          </div>
+          <div class="invite-row">
+            <span class="invite-label">Coach</span>
+            <span class="invite-value">{{ coach_name }}</span>
+          </div>
+        </div>
+        <p class="invite-text">Your coach has invited you to start your fitness journey together.</p>
+        <a href="/?i={{ invitation_code }}" class="invite-btn">Accept Invitation</a>
+      </div>
     </div>
   </section>
 </body>

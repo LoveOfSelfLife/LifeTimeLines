@@ -265,7 +265,17 @@ body {
   border-color: #ccc;
 }
 
-
+.invitation-hero {
+  min-height: 80vh;
+  background: linear-gradient(135deg, #5d5e5f 0%, #e9ecef 100%) no-repeat center center;
+  background-size: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+}
 /* Hero section */
 .hero {
   min-height: 80vh;
