@@ -18,6 +18,7 @@ from datetime import timedelta, datetime
 from unittest import result
 
 from common.app_info import get_current_app_id
+from common.entities_getter import get_entity, list_entities
 from common.entity_store import EntityObject, EntityStore
 from common.member_entity import FirstTimeUserLoggingInException, MembershipRegistry, UnregisteredMemberException, determine_member_status, get_actual_member_detail_from_request_context, get_member_email_from_user_context, get_member_name_from_member_id, get_member_name_from_user_context
 from common.member_team_entity import add_member_to_team, get_members_teams
@@ -32,6 +33,7 @@ class MemberInvitationEntity(EntityObject):
               "app", 
               "intended_member_name",   # Name of the member intended to be invited
               "coach_id",               # ID of the coach who created the invitation
+              "coach_name",             # Name of the coach who created the invitation
               "team_id",                # ID of the team the invitation is for
               "invite_url",             # URL sent to the prospective member
               "status",                 # Status of the invitation: open, expired, used
@@ -47,7 +49,7 @@ class MemberInvitationEntity(EntityObject):
         {"label": "Name", "value": lambda entity: entity.get("intended_member_name")},
         {"label": "Team", "value": lambda entity: get_team_by_id(entity.get("team_id")).get("name")},
         {"label": "Expiration", "value": lambda entity: datetime.fromisoformat(entity.get("expiration_ts")).strftime("%b-%d @ %I%p") if entity.get("expiration_ts") else ""},
-        {"label": "Status", "value": lambda entity: entity.get("status")},
+        {"label": "Status", "value": lambda entity: get_invitation_display_status(entity)},
     )
     card_presentation = {
         "title": lambda entity: entity.get("intended_member_name", ""),
@@ -55,12 +57,22 @@ class MemberInvitationEntity(EntityObject):
         "fields": (
             {"label": "Team", "value": lambda entity: get_team_by_id(entity.get("team_id")).get("name")},
             {"label": "Expiration", "value": lambda entity: datetime.fromisoformat(entity.get("expiration_ts")).strftime("%b-%d @ %I%p") if entity.get("expiration_ts") else ""},
-            {"label": "Status", "value": lambda entity: entity.get("status")},
+            {"label": "Status", "value": lambda entity: get_invitation_display_status(entity)},
         ),
         "actions": ("edit",)
     }
     def __init__(self, d={}):
         super().__init__(d)
+
+# def get_invitation_status(invitation):
+#     if not invitation:
+#         return None
+#     if invitation.get("status") == "used":
+#         return "used"
+#     if is_invitation_expired(invitation):
+#         return "expired"
+#     return "open"
+
 
 def create_invitation(coach_id, team_id, intended_member_name=None, is_for_coach=False):
     # coach_id is the member_id of the coach creating the invitation
@@ -70,14 +82,15 @@ def create_invitation(coach_id, team_id, intended_member_name=None, is_for_coach
     from common.utils import generate_id
     created_ts = datetime.now().isoformat()
     will_expire_after_ts = (datetime.now() + timedelta(days=7)).isoformat()
-    invite_id = generate_id('inv')
+    invite_id = generate_id('i')
     invitation = MemberInvitationEntity({
         'id': invite_id,
         'app': get_current_app_id(),
         'coach_id': coach_id,
+        'coach_name': get_member_name_from_member_id(coach_id),
         'team_id': team_id,
         'intended_member_name': intended_member_name,
-        'invite_url': f"?invitation={invite_id}",
+        'invite_url': f"?i={invite_id}",
         'status': 'open',
         'created_ts': created_ts,
         'expiration_ts': will_expire_after_ts,
@@ -88,6 +101,19 @@ def create_invitation(coach_id, team_id, intended_member_name=None, is_for_coach
     EntityStore().upsert_item(invitation)
     return invitation
 
+def get_invitee_name_from_invite_code(invitation_code):
+    invite = get_invite_by_id(invitation_code)
+    if invite:
+        return invite.get("intended_member_name", None)
+    return None
+
+def get_coach_name_from_invite_code(invitation_code):
+    invite = get_invite_by_id(invitation_code)
+    if invite:
+        coach_name = invite.get("coach_name", None)
+        return coach_name
+    return None
+
 def is_invitation_expired(invitation):
     # An invitation is considered expired if the current time is past the expiration timestamp
     from datetime import datetime
@@ -96,6 +122,10 @@ def is_invitation_expired(invitation):
         return datetime.now() > datetime.fromisoformat(expiration_ts)
     # if invitation has no expiration timestamp, consider it expired
     return True
+
+def is_invitation_replaced(invitation):
+    # An invitation is considered replaced if its status is 'replaced'
+    return invitation.get("status") == "replaced"
 
 def is_invitation_used(invitation):
     # An invitation is considered used if it has a used timestamp
@@ -153,6 +183,11 @@ def _handle_invitation(invitation, member_logging_in_id, request_context):
         result["message"] = "The invitation expired and is no longer valid."
         result["target"] = '/'
         return result
+    if is_invitation_replaced(invitation):
+        logger.error(f"The invitation has been replaced for member {member_logging_in_id}")
+        result["message"] = "The invitation has been replaced and is no longer valid."
+        result["target"] = '/'
+        return result    
     #3 Check if invitation has already been used
     if member_id_who_used := is_invitation_used(invitation):
         # 3a - the member logging in already used this invitation, so let them know and redirect to '/'
@@ -239,17 +274,47 @@ def _handle_invitation(invitation, member_logging_in_id, request_context):
     return result
 
 def get_invites_list():
-    from common.entity_store import EntityStore
-    es = EntityStore()
-    invites = []
-    for t in es.list_items(MemberInvitationEntity({"app": get_current_app_id()})):
-        invites.append(t)
+    invites = list_entities("MemberInvitationTable", partition_key=get_current_app_id())
     return invites
 
+
+def get_invitation_display_status(invitation):
+    """Return 'open' or 'expired' for pending invitations, or used if used, or None for replaced ones."""
+    status = invitation.get("status", None)
+    if status == 'used':
+        return 'used'
+    if status == 'replaced':
+        return 'replaced'
+    expired = is_invitation_expired(invitation)
+    return "expired" if expired else "open"
+
+def get_team_invitations(team_id):
+    """Pending (open or expired) invitations for a team, newest first, each with a 'display_status'."""
+    result = []
+    for inv in get_invites_list():
+        if inv.get("team_id") != team_id or inv.get("is_for_coach") in (True, "True", "true"):
+            continue
+        display_status = get_invitation_display_status(inv)
+        if display_status and display_status != "replaced":
+            item = dict(inv)
+            item["display_status"] = display_status
+            result.append(item)
+    result.sort(key=lambda i: i.get("created_ts") or "", reverse=True)
+    return result
+
+def extend_invitation(invitation, coach_id):
+    """Replace an expired invitation with a fresh one for the same person and team."""
+    new_invite = create_invitation(coach_id, invitation.get("team_id"),
+                                   intended_member_name=invitation.get("intended_member_name"))
+    invitation["status"] = "replaced"
+    EntityStore().upsert_item(MemberInvitationEntity(invitation))
+    return new_invite
+
 def get_invite_by_id(invite_id):
-    from common.entity_store import EntityStore
-    es = EntityStore()
-    invite = es.get_item(MemberInvitationEntity({"app": get_current_app_id(), "id": invite_id}))
+    invite = get_entity("MemberInvitationTable", key=invite_id, partition_key=get_current_app_id())
+    # from common.entity_store import EntityStore
+    # es = EntityStore()
+    # invite = es.get_item(MemberInvitationEntity({"app": get_current_app_id(), "id": invite_id}))
     return invite
 
 def save_invite(invite_data):

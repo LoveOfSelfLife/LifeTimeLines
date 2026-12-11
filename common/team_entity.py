@@ -1,4 +1,5 @@
 
+
 from common.entity_store import EntityObject
 from common.app_info import get_current_app_id
 def team_default_image_url():
@@ -9,9 +10,12 @@ class TeamEntity(EntityObject):
     fields = ["id", "app", "name", "location", "description", "created_date", "status", "image_url"]
     key_field = "id"
     partition_field = "app"
+    # # The team listing page should show how many members are on the team, as well as how many invitations are pending
     list_presentation = (
         {"label": "Name", "value": lambda entity: entity.get("name")},
         {"label": "Location", "value": lambda entity: entity.get("location")},
+        {"label": "#Members", "value": lambda entity: get_num_team_members(entity)},
+        {"label": "#Pending", "value": lambda entity: get_num_pending_team_invitations(entity)},
         {"label": "Description", "value": lambda entity: entity.get("description")},
     )
     card_presentation = {
@@ -20,12 +24,24 @@ class TeamEntity(EntityObject):
         "fields": (
             {"label": "Location", "value": lambda entity: entity.get("location")},
             {"label": "Description", "value": lambda entity: entity.get("description")},
+            {"label": "#Members", "value": lambda entity: get_num_team_members(entity)},
+            {"label": "#Pending", "value": lambda entity: get_num_pending_team_invitations(entity)},
         ),
         "actions": ("edit",)
     }
 
     def __init__(self, d={}):
         super().__init__(d)
+
+def get_num_pending_team_invitations(team):
+    from common.entities_getter import list_entities
+    invitations = list_entities("MemberInvitationTable", get_current_app_id())
+    return sum(1 for inv in invitations if inv.get("team_id") == team.get("id") and inv.get("status") == "open")
+
+def get_num_team_members(team):
+    from common.entities_getter import list_entities
+    members = list_entities("MemberTeamTable", get_current_app_id())
+    return sum(1 for m in members if m.get("team_id") == team.get("id") )
 
 def get_teams_list():
     from common.entity_store import EntityStore

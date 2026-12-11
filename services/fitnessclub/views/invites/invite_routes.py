@@ -12,9 +12,9 @@ from common.entities_getter import delete_entity, filter_entities_by_member_role
 from common.entity_store import EntityStore
 from common.filter_funcs import get_entity_view_from_request, get_filter_terms_from_request
 from common.list_presentation import listing_fields
-from common.member_entity import get_member_id_from_user_context, is_member_an_admin
+from common.member_entity import get_member_id_from_user_context, get_member_name_from_member_id, is_member_an_admin
 
-from common.member_invitation_entity import create_invitation
+from common.member_invitation_entity import create_invitation, get_invitation_display_status
 from common.member_invitation_entity import MemberInvitationEntity, get_invite_by_id, save_invite
 from common.roles_service import get_primary_team_id_for_context, is_member_coach
 from common.team_entity import get_team_by_id
@@ -47,6 +47,7 @@ def invites_listing2(context=None, member_id=None, page=1, filter_terms=None):
     fields_to_display = listing_fields(MemberInvitationEntity.list_presentation)
     entities = get_entities(MemberInvitationEntity.table_name, fields_to_display, filter_terms, partition_key=get_current_app_id(), member_id=member_id)
     entities = filter_invitations_by_member_role(member_id, entities)
+    entities = [e for e in entities if get_invitation_display_status(e.get('entity')) != "replaced"]
     target = request.args.get('target', None)
     page_size = 100  # Define the number of entities per page
     total_pages = (len(entities) + page_size - 1) // page_size
@@ -65,7 +66,8 @@ def invites_listing2(context=None, member_id=None, page=1, filter_terms=None):
     results_target_container = target if target else 'results-area'
     entities_listing_route = f"{url_for('invites.invites_listing')}?entity_table={entity_name}&target={results_target_container}"
 
-    entity_action_route = f"{url_for('invites.edit_invite')}?entity_table={entity_name}"
+    # entity_action_route = f"{url_for('invites.edit_invite')}?entity_table={entity_name}"
+    entity_action_route = None
     entity_action_icon='bi-pencil-square'
     entity_action_route_method = None
     entity_action_route_target = None
@@ -193,7 +195,22 @@ def view_invite(context=None):
         return "Invite not found", 404
     invite_id = invite.get_key_value()
     team = get_team_by_id(invite.get('team_id'))
-    return hx_render_template('invite_view.html', invite=invite, team=team, context=context)
+    status = get_invitation_display_status(invite) or invite.get('status') or 'unknown'
+
+    def fmt(ts):
+        try:
+            return datetime.fromisoformat(ts).strftime('%b %d, %Y @ %I:%M %p')
+        except (TypeError, ValueError):
+            return None
+
+    used_by = invite.get('member_id_using_invitation')
+    return hx_render_template('invite_view.html', invite=invite, team=team, status=status,
+                              invite_link=f"{request.url_root.rstrip('/')}/i/{invite_id}",
+                              created=fmt(invite.get('created_ts')),
+                              expires=fmt(invite.get('expiration_ts')),
+                              used=fmt(invite.get('used_ts')),
+                              used_by_name=get_member_name_from_member_id(used_by) if used_by else None,
+                              context=context)
 
 
 @bp.route('/edit')

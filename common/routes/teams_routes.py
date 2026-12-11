@@ -13,7 +13,9 @@ from common.entity_store import EntityStore
 from common.filter_funcs import get_entity_view_from_request, get_filter_terms_from_request
 from common.list_presentation import listing_fields
 from common.member_entity import get_member_id_from_user_context, get_members_list, is_member_an_admin
-from common.roles_service import get_member_role, get_primary_team_id_for_context, is_member_coach
+from common.roles_service import can_member_access_team, get_member_role, get_primary_team_id_for_context, is_member_coach
+from common.member_invitation_entity import (create_invitation, extend_invitation, get_invitation_display_status,
+                                             get_invite_by_id, get_team_invitations)
 from common.team_entity import TeamEntity, get_team_by_id, get_teams_list, save_team
 from common.template_renderer import hx_render_template
 
@@ -163,27 +165,90 @@ def create_team(context=None):
 @bp.route('/view')
 @auth.login_required
 def view_team(context=None):
-    """Read-only team view (name, location, description, coaches, members)"""
+    """Read-only team view (location, description, members, invitations)"""
     from common.entity_store import EntityStore
-    from common.member_entity import get_user_profile
 
     team = EntityStore().get_item_by_composite_key(request.args.get('key'))
     if not team:
         return "Team not found", 404
-    team_id = team.get_key_value()
+    return _render_team_view(team, context)
 
+def _render_team_view(team, context, message=None, invite_link=None):
+    from common.member_entity import get_user_profile
+
+    team_id = team.get_key_value()
     members = []
     for mt in get_team_members(team_id):
         profile = get_user_profile(mt['member_id'])
         if profile:
-            members.append(profile)
-    coaches = []
-    for ct in get_team_coaches(team_id):
-        profile = get_user_profile(ct['coach_id'])
-        if profile:
-            coaches.append(profile)
+            member_info = dict(profile)
+            member_info['joined_date'] = _format_date(mt.get('joined_date'))
+            members.append(member_info)
 
-    return hx_render_template('team_view.html', team=team, members=members, coaches=coaches, context=context)
+    member_id = get_member_id_from_user_context(context)
+    can_invite = bool(member_id) and (is_member_an_admin(member_id) or
+                                      (is_member_coach(member_id) and can_member_access_team(member_id, team_id)))
+    invitations = []
+    for inv in get_team_invitations(team_id):
+        inv['link'] = _invitation_link(inv['id'])
+        inv['expires'] = _format_date(inv.get('expiration_ts'))
+        invitations.append(inv)
+
+    response = make_response(hx_render_template('team_view.html', team=team, members=members,
+                                                invitations=invitations, can_invite=can_invite,
+                                                team_id=team_id, context=context))
+    if message:
+        response.headers['HX-Trigger'] = json.dumps({"showMessage": {"value": message, "target": "body"}})
+    if invite_link:
+        response.headers['X-Invite-Link'] = invite_link
+    return response
+
+
+def _format_date(iso_ts):
+    try:
+        return datetime.fromisoformat(iso_ts).strftime('%b %d, %Y')
+    except (TypeError, ValueError):
+        return ''
+
+def _invitation_link(invite_id):
+    return f"{request.url_root.rstrip('/')}/i/{invite_id}"
+
+def _require_team_inviter(context, team_id):
+    member_id = get_member_id_from_user_context(context)
+    if not member_id or not (is_member_an_admin(member_id) or
+                             (is_member_coach(member_id) and can_member_access_team(member_id, team_id))):
+        abort(403)
+    return member_id
+
+@bp.route('/<team_id>/invite', methods=['POST'])
+@auth.login_required
+def create_team_invitation(team_id, context=None):
+    """Create an invitation; re-renders the team view with the shareable link in the X-Invite-Link header"""
+    member_id = _require_team_inviter(context, team_id)
+    team = get_team_by_id(team_id)
+    if not team:
+        return "Team not found", 404
+    name = (request.form.get('name') or '').strip()
+    if not name:
+        return _render_team_view(team, context, message='Name is required')
+    invitation = create_invitation(member_id, team_id, intended_member_name=name)
+    return _render_team_view(team, context, message=f'Invitation for {name} created and link copied',
+                             invite_link=_invitation_link(invitation['id']))
+
+@bp.route('/<team_id>/invitations/<invite_id>/extend', methods=['POST'])
+@auth.login_required
+def extend_team_invitation(team_id, invite_id, context=None):
+    """Replace an expired invitation with a new one; re-renders the team view with the new link in X-Invite-Link"""
+    member_id = _require_team_inviter(context, team_id)
+    team = get_team_by_id(team_id)
+    if not team:
+        return "Team not found", 404
+    invitation = get_invite_by_id(invite_id)
+    if not invitation or invitation.get('team_id') != team_id or get_invitation_display_status(invitation) != 'expired':
+        return _render_team_view(team, context, message='Only expired invitations can be extended')
+    new_invitation = extend_invitation(invitation, member_id)
+    return _render_team_view(team, context, message='New invitation created and link copied',
+                             invite_link=_invitation_link(new_invitation['id']))
 
 
 @bp.route('/edit')

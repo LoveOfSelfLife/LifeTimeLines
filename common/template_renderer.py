@@ -59,7 +59,8 @@ def hx_render_template(template_file=None, template_string=None, **kwargs):
                 return render_template("uninvited_member.html", 
                                        **kwargs)
         else:
-            abort(401)
+            return _render_template_string_or_file(template_file, template_string, **kwargs)
+            # abort(401)
 
 def _render_template_string_or_file(template_file=None, template_string=None, **kwargs):
     """

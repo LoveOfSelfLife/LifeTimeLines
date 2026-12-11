@@ -1,4 +1,4 @@
-<!-- team_view.html: read-only team modal content -->
+<!-- team_view.html: team modal content with members and invitations -->
 <div class="modal-dialog modal-lg modal-dialog-scrollable">
   <div class="modal-content team-view-modal-content">
     <div class="modal-header">
@@ -9,6 +9,28 @@
     </div>
 
     <div class="modal-body">
+      {% if can_invite %}
+      <div class="mb-3">
+        <button type="button" class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#team-invite-panel"
+                aria-expanded="false" aria-controls="team-invite-panel">
+          <i class="bi bi-person-plus-fill me-2"></i>Invite Someone
+        </button>
+        <div class="collapse mt-3" id="team-invite-panel">
+          {# the link comes back in the X-Invite-Link response header and is copied after the request #}
+          <form class="team-view-panel"
+                hx-post="{{ url_for('teams.create_team_invitation', team_id=team_id) }}"
+                hx-target="#modals-here" hx-swap="innerHTML"
+                hx-on::after-request="const l = event.detail.xhr.getResponseHeader('X-Invite-Link'); if (l) navigator.clipboard.writeText(l)">
+            <label for="team-invite-name" class="form-label">Name of the person being invited</label>
+            <div class="input-group">
+              <input type="text" class="form-control" id="team-invite-name" name="name" required autocomplete="off">
+              <button type="submit" class="btn btn-primary">Create &amp; Copy Link</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
       <div class="team-view-panel mb-3">
         <div class="team-view-label">Location</div>
         <div>{{ team.get('location') or '—' }}</div>
@@ -16,41 +38,68 @@
         <div>{{ team.get('description') or '—' }}</div>
       </div>
 
-      <div class="row g-3">
-        <div class="col-md-6">
-          <div class="team-view-panel h-100">
-            <h6><i class="bi bi-person-badge me-2"></i>Coaches ({{ coaches|length }})</h6>
-            {% if coaches %}
-            <ul class="list-unstyled mb-0">
-              {% for coach in coaches %}
-              <li class="team-view-item">{{ coach.name }}</li>
-              {% endfor %}
-            </ul>
-            {% else %}
-            <div class="text-white-50">No coaches assigned</div>
-            {% endif %}
-          </div>
-        </div>
-        <div class="col-md-6">
-          <div class="team-view-panel h-100">
-            <h6><i class="bi bi-people me-2"></i>Members ({{ members|length }})</h6>
-            {% if members %}
-            <ul class="list-unstyled mb-0">
-              {% for member in members %}
-              <li class="team-view-item">{{ member.name }}</li>
-              {% endfor %}
-            </ul>
-            {% else %}
-            <div class="text-white-50">No members on this team</div>
-            {% endif %}
-          </div>
-        </div>
+      <div class="team-view-panel mb-3">
+        <h6><i class="bi bi-people me-2"></i>Members ({{ members|length }})</h6>
+        {% if members %}
+        <ul class="list-unstyled mb-0">
+          {% for member in members %}
+          <li class="team-view-item d-flex justify-content-between align-items-center">
+            <span>{{ member.name }}</span>
+            <span class="team-view-label">Joined {{ member.joined_date or '—' }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="text-white-50">No members on this team</div>
+        {% endif %}
+      </div>
+
+      <div class="team-view-panel">
+        <h6><i class="bi bi-envelope-paper me-2"></i>Invitations ({{ invitations|length }})</h6>
+        {% if invitations %}
+        <ul class="list-unstyled mb-0">
+          {% for inv in invitations %}
+          <li class="team-view-item d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <div>{{ inv.intended_member_name or '—' }}</div>
+              <div class="team-view-label">
+                {% if inv.display_status == 'open' %}Open · expires {{ inv.expires }}{% else %}Expired {{ inv.expires }}{% endif %}
+              </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge {{ 'bg-success' if inv.display_status == 'open' else 'bg-secondary' }}">{{ inv.display_status|capitalize }}</span>
+              {% if can_invite %}
+                {% if inv.display_status == 'open' %}
+                <button type="button" class="btn btn-sm btn-outline-light"
+                        onclick="navigator.clipboard.writeText('{{ inv.link }}'); this.textContent = 'Copied!'">
+                  <i class="bi bi-clipboard me-1"></i>Copy
+                </button>
+                {% elif inv.display_status == 'expired' %}
+                <button type="button" class="btn btn-sm btn-outline-warning"
+                        hx-post="{{ url_for('teams.extend_team_invitation', team_id=team_id, invite_id=inv.id) }}"
+                        hx-target="#modals-here" hx-swap="innerHTML"
+                        hx-on::after-request="const l = event.detail.xhr.getResponseHeader('X-Invite-Link'); if (l) navigator.clipboard.writeText(l)">
+                  <i class="bi bi-arrow-repeat me-1"></i>Extend
+                </button>
+                {% endif %}
+              {% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% if can_invite %}
+        <div class="team-view-label mt-3">Copy puts the invitation link on your clipboard so you can paste it into an email or text message.</div>
+        {% endif %}
+        {% else %}
+        <div class="text-white-50">No pending invitations</div>
+        {% endif %}
       </div>
     </div>
 
     <div class="modal-footer">
       <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
     </div>
+
   </div>
 </div>
 
@@ -73,7 +122,7 @@
     color: rgba(255, 255, 255, 0.6);
   }
   .team-view-item {
-    padding: 0.35rem 0;
+    padding: 0.5rem 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
   .team-view-item:last-child { border-bottom: none; }
