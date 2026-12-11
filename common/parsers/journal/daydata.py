@@ -63,6 +63,7 @@ class DayItem():
         self.key = None
         self.key_val = None
         self.key_val_list = None
+        self.type = None
 
     def set_time(self, t):
         self.time = t
