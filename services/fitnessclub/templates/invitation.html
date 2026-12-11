@@ -1,0 +1,35 @@
+ <!-- invitation.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Active Friends Club - Home</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}" />
+  <meta property="og:title" content="You are invited by your coach you to join Active Friends Club">
+  <meta property="og:description" content="Join the team">
+  <meta property="og:image" content="http://localhost:8087/static/images/achieve_goals.png">
+  <meta property="og:url" content="http://localhost:8087/?i={{ invitation_code }}">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">  
+
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="logo">Active Friends Club</div>
+      <div class="nav-buttons">
+
+      </div>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-overlay bg-dark text-white">
+      <h1>Welcome Friend</h1>
+      <p>Hi {{ invitee_name }}, you were invited by your coach {{ coach_name }} to join Active Friends Club</p>
+      <a href="/?i={{ invitation_code }}" class="hero-btn">Accept</a>        
+    </div>
+  </section>
+</body>
+</html>

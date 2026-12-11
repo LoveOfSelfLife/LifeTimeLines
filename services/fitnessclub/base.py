@@ -6,7 +6,7 @@ from common.auth import auth
 from common.blob_store import BlobStore
 import os
 from common.fitness.home_page_view import render_finishing_workout_page, render_home_page_workout
-from common.member_invitation_entity import handle_invitation
+from common.member_invitation_entity import get_coach_name_from_invite_code, get_invitee_name_from_invite_code, handle_invitation
 from common.roles_service import get_members_curent_team
 from common.template_renderer import hx_render_template
 from common.member_entity import MembershipRegistry, get_member_detail_from_user_context, get_member_email_from_user_context, get_member_id_from_user_context, get_member_name_from_user_context, FirstTimeUserLoggingInException, UnregisteredMemberException, get_actual_member_detail_from_request_context
@@ -35,6 +35,15 @@ def data_deletion():
 def home():
     return redirect("/")
 
+@bp.route("/i/<invitation_code>")
+def invite(invitation_code):
+    invitee_name = get_invitee_name_from_invite_code(invitation_code)
+    coach_name = get_coach_name_from_invite_code(invitation_code)
+    return hx_render_template('invitation.html', context=None,
+                               invitation_code=invitation_code,
+                               invitee_name=invitee_name or 'Friend',
+                               coach_name=coach_name or 'Your Coach')
+
 @bp.route("/")
 @auth.login_required
 def index(context = None):
@@ -47,8 +56,8 @@ def index(context = None):
     member_name = get_member_name_from_user_context(context)
     current_team = get_members_curent_team()
     team_name = current_team['name'] if current_team else 'unknown team'
-    if request.args.get('invitation'):
-        invite_id = request.args.get('invitation')
+    if request.args.get('i'):
+        invite_id = request.args.get('i')
         result = handle_invitation(invite_id, member_id, context)
         flash(result.get("message", "Invitation handled"))
         return redirect(result.get("target", '/'))
