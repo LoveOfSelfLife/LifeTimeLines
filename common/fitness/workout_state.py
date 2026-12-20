@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from flask import session
 import json
 import pytz
-from common.cacher import get_cache_value, set_cache_value, delete_from_cache, get_cache_hash, get_cache_hash_field, set_cache_hash_field
+from common.cacher import get_cache_value, set_cache_value, delete_from_cache, get_cache_hash, get_cache_hash_field, set_cache_hash_field, delete_cache_hash_field
 
 # last-viewed section/exercise-index bookkeeping is stored directly in the Redis cache (not Flask's
 # session) because it must not share a save-the-whole-blob-per-request cycle with the much more
@@ -56,6 +56,22 @@ def set_exercise_parameter(member_id, exercise_id, param, value):
 def clear_exercise_parameters(member_id):
     delete_from_cache(f"workout_exercise_params_{member_id}")
 
+# exercise_intensities is stored as a Redis hash, mapping each exercise_id to {'intensity': <RPE value>}.
+def get_exercise_intensities(member_id):
+    return get_cache_hash(f"workout_exercise_intensities_{member_id}")
+
+def set_exercise_intensity(member_id, exercise_id, intensity):
+    entry = get_cache_hash_field(f"workout_exercise_intensities_{member_id}", exercise_id) or {}
+    entry['intensity'] = intensity
+    set_cache_hash_field(f"workout_exercise_intensities_{member_id}", exercise_id, entry)
+
+def remove_exercise_intensity(member_id, exercise_id):
+    delete_cache_hash_field(f"workout_exercise_intensities_{member_id}", exercise_id)
+
+def clear_exercise_intensities(member_id):
+    delete_from_cache(f"workout_exercise_intensities_{member_id}")
+
+
 def initialize_active_workout_state(workout_instance_key, program_key, scheduled_workout_event_id, is_adhoc_workout=False):
     """
     Initialize the workout state in the session.
@@ -106,6 +122,5 @@ def clear_active_workout_state(member_id=None):
     session.pop('current_workout_instance_state', None)
     if member_id:
         clear_exercise_parameters(member_id)
-    # session.pop('last_section', None)  # Clear last section state as well
-    # session.pop('current_workout_instance_key', None)  # Clear current workout instance key
+        clear_exercise_intensities(member_id)
   

@@ -27,7 +27,8 @@ class MemberEntity (EntityObject):
             "email_consent", 
             "image_url", 
             "role", 
-            "on_the_fly_workout"
+            "on_the_fly_workout",
+            "intensity_scale"       # "RPE" (default) or "RIR": how exercise intensity is displayed for this member
             ]
     key_field="id"
     partition_field="app"
@@ -125,6 +126,11 @@ def member_allows_on_the_fly_workout(member_id):
     members_registry = MembershipRegistry()
     member = members_registry.get_member(member_id)
     return bool(member.get('on_the_fly_workout', False)) if member else False
+
+def get_member_intensity_scale(member_id):
+    from common.fitness.exercise_intensity import normalize_scale
+    member = MembershipRegistry().get_member(member_id) if member_id else None
+    return normalize_scale(member.get('intensity_scale') if member else None)
 
 def get_member_email_from_member_id(member_id):
     member_registry = MembershipRegistry()

@@ -37,6 +37,11 @@ def set_cache_hash_field(key: str, field: str, value):
     redis_client = current_app.config['SESSION_REDIS']
     redis_client.hset(key, field, json.dumps(value))
 
+def delete_cache_hash_field(key: str, field: str):
+    """Remove one field of a Redis hash, leaving all other fields untouched."""
+    redis_client = current_app.config['SESSION_REDIS']
+    redis_client.hdel(key, field)
+
 def get_cache_hash(key: str):
     """Read every field of a Redis hash as a dict."""
     redis_client = current_app.config['SESSION_REDIS']

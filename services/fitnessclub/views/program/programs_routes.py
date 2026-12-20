@@ -24,8 +24,9 @@ from common.member_entity import MembershipRegistry, get_member_id_from_user_con
 from common.fitness.exercise_analytics_db import on_workout_instance_deleted, on_workout_instance_saved
 from common.fitness.member_program_entity import MemberProgramsEntity
 from common.fitness.member_workout_entity import MemberWorkoutDefinitionEntity, MemberWorkoutInstanceEntity, get_exercises_from_workout
+from common.fitness.exercise_intensity import apply_intensities_to_workout
 from common.fitness.programs import get_last_workout_instance_for_workout, get_next_workout_in_program, get_workouts_from_program
-from common.fitness.workout_state import clear_active_workout_state, get_active_workout_state, initialize_active_workout_state, update_active_workout_state, get_last_section, get_last_exercise_index, clear_last_section, get_exercise_parameters
+from common.fitness.workout_state import clear_active_workout_state, get_active_workout_state, initialize_active_workout_state, update_active_workout_state, get_last_section, get_last_exercise_index, clear_last_section, get_exercise_parameters, get_exercise_intensities
 from common.fitness.exercise_alternatives import apply_recorded_swaps_to_definition
 from common.fitness.exercise_onthefly import apply_recorded_removals_to_definition, apply_recorded_additions_to_definition, apply_recorded_alternative_changes
 from common.fitness.edit_workout_object import bring_up_workouts_builder
@@ -1201,6 +1202,9 @@ def really_finish_workout(context=None, workout_instance_key=None):
                         adjustment = updated_parameters[exercise_id]
                         exercise['parameters'].update(adjustment)
         es.upsert_item(workout_definition)
+
+    # record how intense the member said each exercise was on the finished workout instance (never on the definition)
+    apply_intensities_to_workout(workout_instance, get_exercise_intensities(workout_instance.get('member_id')))
 
     workout_instance['started_ts'] = _normalize_form_datetime(started_ts, workout_instance.get('started_ts'))
     # fallback also uses US/Eastern local time, matching the value the finishing_workout form is prefilled with

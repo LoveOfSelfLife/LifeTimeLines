@@ -309,6 +309,11 @@
               <div class="mt-auto pt-2">
                 {% include "workouts/_dynamic_parameter.html" %}
               </div>
+              {% if exercise_intensity_labels and exercise_intensity_labels.get(item.id) %}
+              <div class="pt-1">
+                <span class="badge text-bg-warning" title="Intensity the member reported"><i class="bi bi-fire"></i> {{ exercise_intensity_labels[item.id] }}</span>
+              </div>
+              {% endif %}
               <div class="workout-alt-list mt-2 ps-3 border-start">
                 <div class="text small mb-1">Alternatives</div>
                 <div class="workout-alt-drop-list" data-primary-exercise-id="{{ item.id }}">

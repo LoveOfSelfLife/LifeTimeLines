@@ -13,14 +13,15 @@ from common.fitness.exercise_parameters import get_editor_type_for_unit_paramete
 from common.filter_funcs import get_entity_view_from_request, get_filter_terms_from_request
 from common.template_renderer import hx_render_template
 from common.template_renderer import rm_spaces
-from common.member_entity import get_member_id_from_user_context, get_user_profile, is_member_an_admin
+from common.member_entity import get_member_id_from_user_context, get_member_intensity_scale, get_user_profile, is_member_an_admin
+from common.fitness.exercise_intensity import intensity_labels_for_workout, intensity_options, normalize_rpe
 from common.roles_service import get_accessible_members_for_context, get_member_role_context
 from common.fitness.member_workout_entity import MemberWorkoutDefinitionEntity, MemberWorkoutInstanceEntity, get_exercises_from_workout, map_exercise_to_sections
 from common.fitness.edit_workout_object import bring_up_workouts_builder
 from common.fitness.programs import get_last_workout_instance_for_workout
 from common.fitness.programs import get_last_workout_instance_for_workout
 from common.fitness.home_page_view import render_home_page_workout
-from common.fitness.workout_state import set_last_add_to_workout_choice, get_active_workout_state, update_active_workout_state, get_last_section, set_last_section as set_last_section_cache, clear_last_section, get_last_exercise_index, set_last_exercise_index as set_last_exercise_index_cache, get_exercise_parameters, set_exercise_parameter, member_id_from_workout_instance_key
+from common.fitness.workout_state import set_last_add_to_workout_choice, get_active_workout_state, update_active_workout_state, get_last_section, set_last_section as set_last_section_cache, clear_last_section, get_last_exercise_index, set_last_exercise_index as set_last_exercise_index_cache, get_exercise_parameters, set_exercise_parameter, get_exercise_intensities, set_exercise_intensity, remove_exercise_intensity, member_id_from_workout_instance_key
 from common.fitness.exercise_alternatives import find_slot, perform_exercise_swap, record_exercise_swap
 from common.fitness.exercise_onthefly import record_exercise_removal, record_exercise_addition, record_alternative_changes, shift_alternative_changes
 from common.entities_getter import PROGRAM_MULTI_SELECT_SESSION_KEY
@@ -526,6 +527,14 @@ def dynamic_parameters_for_section_viewer(context=None, workout_id=None, section
             current_parameters = current_workout_state.get('adjustments') or current_parameters
         update_url = url_for('workouts.update_param_in_session')
 
+        # in-progress intensities live in the cache until the workout is finished; a finished instance carries them on its exercises
+        active_key = (current_workout_state or {}).get('workout_instance_key')
+        in_progress = bool(workout_instance and active_key and active_key[0] == workout_instance.get('id'))
+        exercise_intensity_labels = intensity_labels_for_workout(
+            workout_instance,
+            get_member_intensity_scale(get_member_id_from_user_context(context)),
+            get_exercise_intensities(member_id_for_params) if in_progress else {})
+
         section = get_workout_section(workout_instance if workout_instance else workout_definition, section_name)
 
         exercise_parameters_map = extract_workout_parameters_for_workout(workout_id, 
@@ -564,6 +573,7 @@ def dynamic_parameters_for_section_viewer(context=None, workout_id=None, section
         workout_definition_key = None
         workout_instance_key = None
         active_workout = False
+        exercise_intensity_labels = {}
 
     if workout_view_preference not in ['accordion', 'carousel']:
         workout_view_preference = 'accordion'        
@@ -573,6 +583,7 @@ def dynamic_parameters_for_section_viewer(context=None, workout_id=None, section
         workout_section_view_template,
         workout=workout_instance if workout_instance else workout_definition,
         exercise_parameters=exercise_parameters_map.get(section_name, {}),
+        exercise_intensity_labels=exercise_intensity_labels,
         section=section,
         exercises=exercises,
         workout_definition_key=workout_definition_key,
@@ -761,10 +772,12 @@ def workout_dynamic_canvas2(context=None, workout_id=None):
                     if alt_ex:
                         exercises[alt_id] = alt_ex
     exercise_parameters_map = extract_workout_parameters_for_workout(workout_id, w, exercises, {}, url_for('workouts.update_param_in_cache'))
+    exercise_intensity_labels = intensity_labels_for_workout(w, get_member_intensity_scale(get_member_id_from_user_context(context)))
     return hx_render_template('workouts/_workout_dynamic_canvas.html',
                                 workout=w,
                                 exercises=exercises,
                                 exercise_parameters = exercise_parameters_map,
+                                exercise_intensity_labels=exercise_intensity_labels,
                                 workout_id=workout_id,
                                 purpose_of_parameter_edit='workout_builder',
                                 can_edit_parameters=True,
@@ -2230,6 +2243,58 @@ def get_active_alternative_slot(workout_instance_key, section_name, slot_index):
         abort(404, "Exercise slot not found")
     return es, workout_instance, item
 
+
+
+
+@bp.route("/viewer/exercise/intensity/<exercise_id>/<section_name>")
+@auth.login_required
+def choose_exercise_intensity(context=None, exercise_id=None, section_name=None):
+    workout_instance_key = request.args.get("workout_instance_key")
+    if not workout_instance_key:
+        abort(400, "workout_instance_key is required")
+    member_id = member_id_from_workout_instance_key(literal_eval(workout_instance_key))
+    scale = get_member_intensity_scale(get_member_id_from_user_context(context))
+    exercise = get_entity("ExerciseTable", exercise_id)
+    current = get_exercise_intensities(member_id).get(exercise_id, {}).get('intensity')
+
+    return render_template("workouts/_exercise_intensity_modal.html",
+                           workout_instance_key=workout_instance_key,
+                           exercise_id=exercise_id,
+                           exercise_name=exercise.get('name') if exercise else '',
+                           section_name=section_name,
+                           scale=scale,
+                           options=intensity_options(scale),
+                           current_rpe=normalize_rpe(current))
+
+
+@bp.route("/viewer/exercise/intensity", methods=["POST"])
+@auth.login_required
+def save_exercise_intensity(context=None):
+    """Record (or clear, when rpe is blank) the member's intensity for an exercise of the active workout."""
+    exercise_id = request.form.get("exercise_id")
+    workout_instance_key = request.form.get("workout_instance_key")
+    if not exercise_id or not workout_instance_key:
+        abort(400, "exercise_id and workout_instance_key are required")
+    if not get_active_workout_state():
+        abort(400, "No active workout")
+
+    rpe_raw = request.form.get("rpe", "")
+    rpe = normalize_rpe(rpe_raw)
+    if rpe_raw.strip() and rpe is None:
+        abort(400, "rpe must be between 5 and 10")
+
+    member_id = member_id_from_workout_instance_key(literal_eval(workout_instance_key))
+    if rpe is None:
+        remove_exercise_intensity(member_id, exercise_id)
+    else:
+        set_exercise_intensity(member_id, exercise_id, rpe)
+
+    response = make_response('')
+    response.headers['HX-Trigger'] = json.dumps({
+        "workoutChanged": {"target": "body"},
+        "closeModal": {"target": "body"}
+    })
+    return response
 
 @bp.route("/viewer/exercise/add-choice/<section_name>/<int:slot_index>")
 @auth.login_required

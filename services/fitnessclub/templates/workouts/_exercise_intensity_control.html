@@ -1,0 +1,13 @@
+<!-- _exercise_intensity_control.html: intensity button during a workout, read-only badge otherwise -->
+{% set intensity_label = (exercise_intensity_labels or {}).get(ex.id) %}
+{% if active_workout and workout_instance_key %}
+  <button type="button" class="btn btn-sm {{ 'btn-warning' if intensity_label else 'btn-outline-primary' }}"
+    title="Intensity of {{ ex.name }}"
+    hx-get="{{ url_for('workouts.choose_exercise_intensity', exercise_id=ex.id, section_name=section.name, workout_instance_key=workout_instance_key) }}"
+    hx-target="#modals-here" hx-swap="innerHTML"
+    data-bs-toggle="modal" data-bs-target="#modals-here">
+    <i class="bi bi-fire"></i>{% if intensity_label %} {{ intensity_label }}{% endif %}
+  </button>
+{% elif intensity_label %}
+  <span class="badge text-bg-warning" title="Intensity of {{ ex.name }}"><i class="bi bi-fire"></i> {{ intensity_label }}</span>
+{% endif %}

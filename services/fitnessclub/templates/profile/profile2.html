@@ -28,6 +28,14 @@
                         <input type="tel" id="mobile" name="mobile" class="profile-input" value="{{ profile.mobile }}" required>
                     </div>
                     <div class="mb-4">
+                        <label for="intensity_scale" class="profile-label">Exercise intensity scale:</label>
+                        <select id="intensity_scale" name="intensity_scale" class="profile-input">
+                            <option value="RPE" style="color: #000;" {{ 'selected' if profile.get('intensity_scale', 'RPE') != 'RIR' else '' }}>RPE - rate of perceived exertion (5-10)</option>
+                            <option value="RIR" style="color: #000;" {{ 'selected' if profile.get('intensity_scale', 'RPE') == 'RIR' else '' }}>RIR - reps in reserve (0-5)</option>
+                        </select>
+                        <small class="file-input-help">How you rate and see how hard an exercise was during workouts.</small>
+                    </div>
+                    <div class="mb-4">
                         <label for="profile_photo" class="photo-section-label">Profile Photo:</label>
                         
                         <!-- Current and Preview Images Side by Side -->

@@ -71,7 +71,14 @@ member_schema = {
         "on_the_fly_workout": {
             "type": "boolean",
             "propertyOrder": 8
-        },        
+        },
+        "intensity_scale": {
+            "type": "string",
+            "title": "Exercise intensity scale",
+            "enum": ["RPE", "RIR"],
+            "default": "RPE",
+            "propertyOrder": 10
+        },
         "image_url": {
             "type": "string",
             "format": "url",

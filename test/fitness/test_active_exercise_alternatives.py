@@ -240,6 +240,7 @@ def test_finish_workout_respects_next_time_strategy(active_workout, monkeypatch,
     monkeypatch.setattr(routes, 'EntityStore', Store)
     monkeypatch.setattr(routes, 'get_active_workout_state', lambda: state)
     monkeypatch.setattr(routes, 'get_exercise_parameters', lambda member_id: {})
+    monkeypatch.setattr(routes, 'get_exercise_intensities', lambda member_id: {})
     monkeypatch.setattr(routes, 'on_workout_instance_saved', lambda obj: None)
     monkeypatch.setattr(routes, 'clear_active_workout_state', lambda member_id: None)
     monkeypatch.setattr(routes, 'clear_last_section', lambda member_id, workout_id: None)

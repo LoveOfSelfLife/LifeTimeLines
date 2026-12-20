@@ -1,0 +1,40 @@
+<!-- _exercise_intensity_modal.html -->
+<div class="modal-dialog modal-dialog-centered" role="document">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h5 class="modal-title">How intense was {{ exercise_name or 'this exercise' }}?</h5>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+    </div>
+    <div class="modal-body">
+      <p class="mb-3 text-white">
+        {% if scale == 'RIR' %}
+          RIR (reps in reserve): how many more reps you could have done. 0 = nothing left, 5 = very easy.
+        {% else %}
+          RPE (rate of perceived exertion): 5 = light effort, 10 = maximum effort.
+        {% endif %}
+      </p>
+      <div class="d-flex flex-wrap gap-2 justify-content-center">
+        {% for option in options %}
+        <button type="button"
+          class="btn btn-lg fw-bold {{ 'btn-warning' if option.rpe == current_rpe else 'btn-outline-light' }}"
+          style="min-width: 3.5rem;"
+          hx-post="{{ url_for('workouts.save_exercise_intensity') }}"
+          hx-vals='{{ {"workout_instance_key": workout_instance_key, "exercise_id": exercise_id, "rpe": option.rpe|string} | tojson | forceescape }}'
+          hx-swap="none">
+          {{ option.value }}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="modal-footer justify-content-between">
+      <button type="button" class="btn btn-outline-light"
+        {% if current_rpe is none %}disabled{% endif %}
+        hx-post="{{ url_for('workouts.save_exercise_intensity') }}"
+        hx-vals='{{ {"workout_instance_key": workout_instance_key, "exercise_id": exercise_id, "rpe": ""} | tojson | forceescape }}'
+        hx-swap="none">
+        Clear
+      </button>
+      <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+    </div>
+  </div>
+</div>
