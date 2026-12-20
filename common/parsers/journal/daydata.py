@@ -22,10 +22,12 @@ class DayData():
         """        
         self.date = date(year, month, day)
         self.day_date_str = f'{year}-{month:02d}-{day:02d}'
+        self.slash_day_date_str = f'{month:02d}/{day:02d}/{year}'
         self.year = year
         self.month = month
         self.day = day 
         self.items = []
+        self.raw_items = []
         (self.iso_year, self.iso_week_of_year, self.iso_weekday) = self.date.isocalendar()
 
     def get_date_str(self):
@@ -117,6 +119,7 @@ def parse_journal_text(stream):
             line_item.set_item_num(day_item_count)
             day_item_count = day_item_count + 1
             current_day.items.append(line_item)
+            current_day.raw_items.append(line)
     return day_list
 
 def parse_journal_line_item(line):
