@@ -40,8 +40,8 @@
               {% endif %}
               {% endfor %}
             </div>
-            {% if item['intensity_label'] %}
-            <div class="mt-1"><span class="badge text-bg-warning" title="Intensity"><i class="bi bi-fire"></i> {{ item['intensity_label'] }}</span></div>
+            {% if item['intensity_badge'] %}
+            <div class="mt-1"><span class="badge" style="background-color: {{ item['intensity_badge'].color }}; color: {{ item['intensity_badge'].text_color }};" title="Intensity"><i class="bi bi-fire"></i> {{ item['intensity_badge'].label }}</span></div>
             {% endif %}
           </td>
         </tr>

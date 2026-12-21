@@ -16,8 +16,9 @@
       <div class="d-flex flex-wrap gap-2 justify-content-center">
         {% for option in options %}
         <button type="button"
-          class="btn btn-lg fw-bold {{ 'btn-warning' if option.rpe == current_rpe else 'btn-outline-light' }}"
-          style="min-width: 3.5rem;"
+          class="btn btn-lg fw-bold"
+          style="min-width: 3.5rem; background-color: {{ option.color }}; color: {{ option.text_color }}; {% if option.rpe == current_rpe %}border: 3px solid #fff; box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.45);{% else %}border: 3px solid transparent;{% endif %}"
+          {% if option.rpe == current_rpe %}aria-pressed="true"{% endif %}
           hx-post="{{ url_for('workouts.save_exercise_intensity') }}"
           hx-vals='{{ {"workout_instance_key": workout_instance_key, "exercise_id": exercise_id, "rpe": option.rpe|string} | tojson | forceescape }}'
           hx-swap="none">

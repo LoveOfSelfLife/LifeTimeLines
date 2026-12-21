@@ -17,7 +17,7 @@ from common.favorites_entity import get_all_favorite_entity_ids
 from common.fitness.get_calendar_service import get_calendar_service
 from common.template_renderer import hx_render_template
 from common.member_entity import get_member_id_from_user_context, get_member_detail_from_user_context, get_member_intensity_scale, get_user_profile
-from common.fitness.exercise_intensity import format_intensity
+from common.fitness.exercise_intensity import intensity_badge
 from common.fitness.home_data_service import HomePageDataService, format_seconds, get_program_workout_options
 from common.fitness.member_workout_entity import MemberWorkoutDefinitionEntity
 from common.fitness.programs import get_last_workout_instance_for_workout, get_members_current_active_program, get_program_workouts
@@ -377,7 +377,7 @@ def completed_workout_details_modal(context=None):
                     section_items.append({
                         'exercise': exercise,
                         'param_list': exercise_parameters_map.get(section.get('name'), {}).get(exercise.get('id'), {}).get('param_list', []),
-                        'intensity_label': format_intensity(item.get('intensity'), intensity_scale)
+                        'intensity_badge': intensity_badge(item.get('intensity'), intensity_scale)
                     })
             if section_items:
                 populated_sections.append({

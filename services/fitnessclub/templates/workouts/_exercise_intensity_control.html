@@ -1,13 +1,14 @@
 <!-- _exercise_intensity_control.html: intensity button during a workout, read-only badge otherwise -->
-{% set intensity_label = (exercise_intensity_labels or {}).get(ex.id) %}
+{% set intensity = (exercise_intensity_badges or {}).get(ex.id) %}
 {% if active_workout and workout_instance_key %}
-  <button type="button" class="btn btn-sm {{ 'btn-warning' if intensity_label else 'btn-outline-primary' }}"
+  <button type="button" class="btn btn-sm align-self-end {{ '' if intensity else 'btn-outline-primary' }}"
+    {% if intensity %}style="background-color: {{ intensity.color }}; border-color: {{ intensity.color }}; color: {{ intensity.text_color }};"{% endif %}
     title="Intensity of {{ ex.name }}"
     hx-get="{{ url_for('workouts.choose_exercise_intensity', exercise_id=ex.id, section_name=section.name, workout_instance_key=workout_instance_key) }}"
     hx-target="#modals-here" hx-swap="innerHTML"
     data-bs-toggle="modal" data-bs-target="#modals-here">
-    <i class="bi bi-fire"></i>{% if intensity_label %} {{ intensity_label }}{% endif %}
+    <i class="bi bi-fire"></i>{% if intensity %} {{ intensity.label }}{% endif %}
   </button>
-{% elif intensity_label %}
-  <span class="badge text-bg-warning" title="Intensity of {{ ex.name }}"><i class="bi bi-fire"></i> {{ intensity_label }}</span>
+{% elif intensity %}
+  <span class="badge" style="background-color: {{ intensity.color }}; color: {{ intensity.text_color }};" title="Intensity of {{ ex.name }}"><i class="bi bi-fire"></i> {{ intensity.label }}</span>
 {% endif %}

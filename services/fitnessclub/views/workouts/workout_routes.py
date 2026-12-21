@@ -14,7 +14,7 @@ from common.filter_funcs import get_entity_view_from_request, get_filter_terms_f
 from common.template_renderer import hx_render_template
 from common.template_renderer import rm_spaces
 from common.member_entity import get_member_id_from_user_context, get_member_intensity_scale, get_user_profile, is_member_an_admin
-from common.fitness.exercise_intensity import intensity_labels_for_workout, intensity_options, normalize_rpe
+from common.fitness.exercise_intensity import intensity_badges_for_workout, intensity_options, normalize_rpe
 from common.roles_service import get_accessible_members_for_context, get_member_role_context
 from common.fitness.member_workout_entity import MemberWorkoutDefinitionEntity, MemberWorkoutInstanceEntity, get_exercises_from_workout, map_exercise_to_sections
 from common.fitness.edit_workout_object import bring_up_workouts_builder
@@ -530,7 +530,7 @@ def dynamic_parameters_for_section_viewer(context=None, workout_id=None, section
         # in-progress intensities live in the cache until the workout is finished; a finished instance carries them on its exercises
         active_key = (current_workout_state or {}).get('workout_instance_key')
         in_progress = bool(workout_instance and active_key and active_key[0] == workout_instance.get('id'))
-        exercise_intensity_labels = intensity_labels_for_workout(
+        exercise_intensity_badges = intensity_badges_for_workout(
             workout_instance,
             get_member_intensity_scale(get_member_id_from_user_context(context)),
             get_exercise_intensities(member_id_for_params) if in_progress else {})
@@ -573,7 +573,7 @@ def dynamic_parameters_for_section_viewer(context=None, workout_id=None, section
         workout_definition_key = None
         workout_instance_key = None
         active_workout = False
-        exercise_intensity_labels = {}
+        exercise_intensity_badges = {}
 
     if workout_view_preference not in ['accordion', 'carousel']:
         workout_view_preference = 'accordion'        
@@ -583,7 +583,7 @@ def dynamic_parameters_for_section_viewer(context=None, workout_id=None, section
         workout_section_view_template,
         workout=workout_instance if workout_instance else workout_definition,
         exercise_parameters=exercise_parameters_map.get(section_name, {}),
-        exercise_intensity_labels=exercise_intensity_labels,
+        exercise_intensity_badges=exercise_intensity_badges,
         section=section,
         exercises=exercises,
         workout_definition_key=workout_definition_key,
@@ -772,12 +772,12 @@ def workout_dynamic_canvas2(context=None, workout_id=None):
                     if alt_ex:
                         exercises[alt_id] = alt_ex
     exercise_parameters_map = extract_workout_parameters_for_workout(workout_id, w, exercises, {}, url_for('workouts.update_param_in_cache'))
-    exercise_intensity_labels = intensity_labels_for_workout(w, get_member_intensity_scale(get_member_id_from_user_context(context)))
+    exercise_intensity_badges = intensity_badges_for_workout(w, get_member_intensity_scale(get_member_id_from_user_context(context)))
     return hx_render_template('workouts/_workout_dynamic_canvas.html',
                                 workout=w,
                                 exercises=exercises,
                                 exercise_parameters = exercise_parameters_map,
-                                exercise_intensity_labels=exercise_intensity_labels,
+                                exercise_intensity_badges=exercise_intensity_badges,
                                 workout_id=workout_id,
                                 purpose_of_parameter_edit='workout_builder',
                                 can_edit_parameters=True,

@@ -309,9 +309,10 @@
               <div class="mt-auto pt-2">
                 {% include "workouts/_dynamic_parameter.html" %}
               </div>
-              {% if exercise_intensity_labels and exercise_intensity_labels.get(item.id) %}
+              {% if exercise_intensity_badges and exercise_intensity_badges.get(item.id) %}
+              {% set intensity_badge = exercise_intensity_badges[item.id] %}
               <div class="pt-1">
-                <span class="badge text-bg-warning" title="Intensity the member reported"><i class="bi bi-fire"></i> {{ exercise_intensity_labels[item.id] }}</span>
+                <span class="badge" style="background-color: {{ intensity_badge.color }}; color: {{ intensity_badge.text_color }};" title="Intensity the member reported"><i class="bi bi-fire"></i> {{ intensity_badge.label }}</span>
               </div>
               {% endif %}
               <div class="workout-alt-list mt-2 ps-3 border-start">

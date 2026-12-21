@@ -7,7 +7,8 @@ from flask import Flask, render_template
 from werkzeug.exceptions import BadRequest
 
 from common.fitness.exercise_intensity import (
-    apply_intensities_to_workout, format_intensity, intensity_labels_for_workout, intensity_options, normalize_rpe,
+    EFFORT_COLORS, apply_intensities_to_workout, format_intensity, intensity_badge, intensity_badges_for_workout,
+    intensity_options, normalize_rpe,
 )
 
 SERVICE = Path(__file__).resolve().parents[2] / 'services' / 'fitnessclub'
@@ -20,7 +21,7 @@ def test_rir_is_displayed_as_ten_minus_rpe():
     assert format_intensity(None, 'RPE') == ''
     assert format_intensity(11, 'RPE') == ''
     assert format_intensity(8, 'unknown') == 'RPE 8'
-    assert [(o['value'], o['rpe']) for o in intensity_options('RIR')] == [(i, 10 - i) for i in range(6)]
+    assert [(o['value'], o['rpe']) for o in intensity_options('RIR')] == [(10 - r, r) for r in range(5, 11)]
     assert [o['rpe'] for o in intensity_options('RPE')] == list(range(5, 11))
     assert normalize_rpe('7') == 7 and normalize_rpe('') is None and normalize_rpe('4') is None
 
@@ -40,10 +41,18 @@ def test_intensities_are_stored_on_matching_exercise_items_as_rpe():
     assert w['workout_sections'][1]['exercises'][0]['intensity'] == 9
 
 
-def test_labels_prefer_in_progress_values_over_stored_ones():
-    labels = intensity_labels_for_workout(workout(), 'RIR', {'squat': {'intensity': 8}, 'press': {'intensity': 9}})
-    assert labels == {'squat': 'RIR 2', 'press': 'RIR 1'}
-    assert intensity_labels_for_workout(workout(), 'RPE') == {'press': 'RPE 6'}
+def test_badges_prefer_in_progress_values_over_stored_ones():
+    badges = intensity_badges_for_workout(workout(), 'RIR', {'squat': {'intensity': 8}, 'press': {'intensity': 9}})
+    assert {k: v['label'] for k, v in badges.items()} == {'squat': 'RIR 2', 'press': 'RIR 1'}
+    assert badges['squat']['color'] == EFFORT_COLORS[8]
+    assert {k: v['label'] for k, v in intensity_badges_for_workout(workout(), 'RPE').items()} == {'press': 'RPE 6'}
+
+
+def test_each_effort_has_its_color_and_text_color():
+    assert [o['color'] for o in intensity_options('RPE')] == [EFFORT_COLORS[r] for r in range(5, 11)]
+    assert [o['text_color'] for o in intensity_options('RPE')] == ['#fff', '#fff', '#000', '#000', '#fff', '#fff']
+    assert intensity_badge(10, 'RIR') == {'label': 'RIR 0', 'color': EFFORT_COLORS[10], 'text_color': '#fff'}
+    assert intensity_badge(3, 'RPE') is None
 
 
 @pytest.fixture
@@ -91,7 +100,9 @@ def test_dialog_uses_member_scale_and_posts_rpe(routes_app):
     assert 'RIR (reps in reserve)' in html and 'How intense was Squat?' in html
     assert html.count('hx-post=') == 7
     assert '&#34;rpe&#34;: &#34;10&#34;' in html
-    assert html.count('btn-warning') == 1
+    for color in EFFORT_COLORS.values():
+        assert f'background-color: {color}' in html
+    assert html.count('border: 3px solid #fff') == 1
 
 
 @pytest.mark.parametrize('template', ['_section_dynamic_view.html', '_section_dynamic_carousel_view.html'])
@@ -101,14 +112,14 @@ def test_section_views_show_button_during_workout_and_badge_afterwards(routes_ap
     section = {'name': 'a', 'exercises': [{'id': 'squat', 'parameters': {}}]}
     context = dict(section=section, exercises={'squat': {'id': 'squat', 'name': 'Squat'}}, workout={'id': 'w'},
                    workout_instance_key=KEY, default_exercise_index=None, exercise_parameters={'squat': {'param_list': []}},
-                   exercise_intensity_labels={'squat': 'RIR 2'})
+                   exercise_intensity_badges={'squat': intensity_badge(8, 'RIR')})
     with app.test_request_context('/'):
         active = render_template('workouts/' + template, active_workout=True, **context)
         finished = render_template('workouts/' + template, active_workout=False, **context)
-    assert 'choose_exercise_intensity' in active or '/viewer/exercise/intensity/squat/a' in active
-    assert 'RIR 2' in active
+    assert '/viewer/exercise/intensity/squat/a' in active
+    assert 'RIR 2' in active and f'background-color: {EFFORT_COLORS[8]}' in active
     assert '/viewer/exercise/intensity/' not in finished
-    assert 'badge' in finished and 'RIR 2' in finished
+    assert 'badge' in finished and 'RIR 2' in finished and f'background-color: {EFFORT_COLORS[8]}' in finished
 
 
 def test_finishing_workout_stores_intensity_on_instance_only(routes_app, monkeypatch):
@@ -156,8 +167,8 @@ def test_completed_workout_modal_shows_intensity_badge():
     env = Environment(loader=FileSystemLoader(SERVICE / 'templates'), autoescape=True)
     env.globals['url_for'] = lambda endpoint, filename: '/static/' + filename
     sections = [{'name': 'a', 'items': [
-        {'exercise': {'id': 'squat', 'name': 'Squat'}, 'param_list': [], 'intensity_label': 'RIR 2'},
-        {'exercise': {'id': 'row', 'name': 'Row'}, 'param_list': [], 'intensity_label': ''}]}]
+        {'exercise': {'id': 'squat', 'name': 'Squat'}, 'param_list': [], 'intensity_badge': intensity_badge(8, 'RIR')},
+        {'exercise': {'id': 'row', 'name': 'Row'}, 'param_list': [], 'intensity_badge': None}]}]
     html = env.get_template('home/modals/completed_workout_details_modal.html').render(
         workout_name='W', workout_sections=sections, workout_instance={}, start_time=None, end_time=None)
-    assert html.count('bi-fire') == 1 and 'RIR 2' in html
+    assert html.count('bi-fire') == 1 and 'RIR 2' in html and f'background-color: {EFFORT_COLORS[8]}' in html
