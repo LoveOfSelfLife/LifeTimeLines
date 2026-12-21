@@ -102,7 +102,7 @@ def test_dialog_uses_member_scale_and_posts_rpe(routes_app):
     assert '&#34;rpe&#34;: &#34;10&#34;' in html
     for color in EFFORT_COLORS.values():
         assert f'background-color: {color}' in html
-    assert html.count('border: 3px solid #fff') == 1
+    assert html.count('border: 2px solid #fff') == 1
 
 
 @pytest.mark.parametrize('template', ['_section_dynamic_view.html', '_section_dynamic_carousel_view.html'])
