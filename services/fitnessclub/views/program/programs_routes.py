@@ -690,7 +690,14 @@ def save_program(context=None, program_id=None):
     
     es.upsert_items(workouts_in_program)
     es.upsert_item(MemberProgramsEntity(current_program))
-
+    response = make_response()
+    response.headers['HX-Trigger'] = json.dumps({
+        "eventListChanged": { "target": "body" },
+            "showMessage": { 
+            "target": "body",
+            "value": "Program saved..." }
+        })     
+    return response
     delete_from_cache('current_program')
     delete_from_cache('current_program_workouts')
     delete_from_cache('workouts_to_remove')

@@ -5,7 +5,7 @@ from common.entity_store import EntityStore
 from common.template_renderer import hx_render_template
 from common.fitness.programs import get_members_current_active_program, get_next_workout_in_program
 from common.fitness.member_workout_entity import MemberWorkoutInstanceEntity, get_exercises_from_workout
-from common.fitness.workout_state import get_active_workout_state, get_last_section, get_exercise_parameters
+from common.fitness.workout_state import clear_active_workout_state, get_active_workout_state, get_last_section, get_exercise_parameters
 from common.member_entity import member_allows_on_the_fly_workout
 from common.fitness.workouts import get_scheduled_workouts
 from datetime import datetime, timedelta, timezone
@@ -53,8 +53,9 @@ def render_home_page_workout(member, current_state, context=None):
     es = EntityStore()
     workout_instance = es.get_item_by_composite_key(workout_instance_key)
     if not workout_instance:
+        clear_active_workout_state(context)
         # The workout instance is not found, so we display an error message
-        return render_template_string('<h1>Workout in progress not found</h1>')
+        return hx_render_template(template_string='<h1>Workout in progress not found</h1>', context=context)
     program_entity = es.get_item_by_composite_key(program_composite_key) if program_composite_key else None
 
     # The member has a workout in progress

@@ -8,7 +8,7 @@ from common.auth import auth
 from common.card_presentation import build_card_views
 
 from common.coach_team_entity import get_coachs_teams
-from common.entities_getter import delete_entity, filter_entities_by_member_role, get_entities
+from common.entities_getter import get_entities
 from common.entity_store import EntityStore
 from common.filter_funcs import get_entity_view_from_request, get_filter_terms_from_request
 from common.list_presentation import listing_fields

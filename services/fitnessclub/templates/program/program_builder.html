@@ -52,9 +52,12 @@
             <div class="col-12">
               <div class="d-flex gap-2 program-builder-actions">
 
-                <button class="btn btn-success" hx-post="{{ url_for('program.save_program', program_id=program.id) }}"
-                  hx-include="form" hx-vals='{"program_id":"{{ program.id }}"}' hx-target="#content"
-                  hx-swap="innerHTML">
+                <button class="btn btn-success" 
+                  hx-post="{{ url_for('program.save_program', program_id=program.id) }}"
+                  hx-include="form" 
+                  hx-vals='{"program_id":"{{ program.id }}"}' 
+                  {# hx-target="#content" #}
+                  hx-swap="none">
                   <i class="bi bi-check-circle"></i> Save
                 </button>
 
@@ -74,6 +77,10 @@
                   hx-get="{{ url_for('program_analysis.report', program_id=program.id) }}"
                   hx-target="#modals-here" hx-swap="innerHTML" hx-include="none">
                   <i class="bi bi-bar-chart-line"></i> Analyze
+                  <span class="htmx-indicator" role="status">
+                  <span class="spinner-border spinner-border-sm ms-1" aria-hidden="true"></span>
+                  <span class="visually-hidden">analyzing program...</span>
+                  </span>                  
                 </button>
                 <button class="btn btn-secondary"
                   hx-post="{{ url_for('program.cancel_editing_program', program_id=program.id) }}"

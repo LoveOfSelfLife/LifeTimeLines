@@ -990,6 +990,16 @@ def _add_to_workout_response(message, success=False):
     response.headers['HX-Trigger'] = json.dumps(triggers)
     return response
 
+def check_if_exercise_exists_in_workout(workout, exercise):
+    for section in workout.get(WORKOUT_SECTIONS, []):
+        if any(e['id'] == exercise['id'] for e in section.get('exercises', [])):
+            return True, 'exercise exists in workout'
+        for e in section.get('exercises', []):
+            if e.get('alternatives', []):
+                if any(a['id'] == exercise['id'] for a in e['alternatives']):
+                    return True, 'exercise exists as an alternative in workout'
+    return False, ''
+
 @bp.route('/add-exercise-to-workout', methods=['POST'])
 @auth.login_required
 def add_exercise_to_workout(context=None):
@@ -1056,6 +1066,11 @@ def add_exercise_to_workout(context=None):
         # Verify member owns the workout
         if member_id not in (workout.get('created_by'), workout.get('assigned_to_member_id')):
             return _add_to_workout_response('You do not have permission to edit this workout')
+
+        # check if the workout already has an exercise with the same id
+        exists, message = check_if_exercise_exists_in_workout(workout, exercise)
+        if exists:
+            return _add_to_workout_response(message)
         
         # Add the exercise to the specified section
         section = next((s for s in workout.get(WORKOUT_SECTIONS, []) if s['name'] == section_name), None)
@@ -1151,7 +1166,9 @@ def _add_ex_to_workout(w, composite_key_str, preferred_section, main_exercise_id
     ex = es.get_item_by_composite_key(composite_key)
     if not ex:
         return None
-
+    exists, message = check_if_exercise_exists_in_workout(w, ex)
+    if exists:
+        return None
     _add_exercise_to_workout(w, ex, preferred_section=preferred_section, main_exercise_id=main_exercise_id)
     return ex['id']
 
@@ -1186,8 +1203,9 @@ def add_multiple_workouts(context=None):
         if not ex:
             continue
 
-        _add_workout_to_workout(current_workout, ex)
-        added_count += 1
+        status, count = _add_workout_to_workout(current_workout, ex)
+        if status:
+            added_count += count
 
     set_cache_value('current_workout', current_workout)
     clear_selected_entity_keys(get_member_id_from_user_context(context))
@@ -1195,7 +1213,7 @@ def add_multiple_workouts(context=None):
     response = make_response('')
     response.headers['HX-Trigger'] = json.dumps({
         "refreshWorkoutCanvas": {"target": "body"},
-        "showMessage": {"target": "body", "value": f"Added {added_count} workout(s)."}
+        "showMessage": {"target": "body", "value": f"Added {added_count} exercises from selected workouts."}
     })
     return response
 
@@ -1374,20 +1392,37 @@ def promote_alternative(context=None, workout_id=None):
     set_cache_value('current_workout', workout)
     return workout_dynamic_canvas2(context, workout_id)
 
+def check_that_workouts_share_no_common_exercises(workout1, workout2):
+    for section1 in workout1.get(WORKOUT_SECTIONS, []):
+        for ex1 in section1.get('exercises', []):
+            exists, _ = check_if_exercise_exists_in_workout(workout2, ex1)
+            if exists:
+                return False
+            for alt1 in ex1.get('alternatives', []):
+                exists, _ = check_if_exercise_exists_in_workout(workout2, alt1)
+                if exists:
+                    return False
+    return True
+
 # this is the method we use to add a source workout to an existing workout, which is the current workout in the cache.  
 # We will add all the exercises from the source workout to the current workout, including their parameters.
 def _add_workout_to_workout(current_workout, source_workout):
 
     if not source_workout:
-        abort(404)
+        return False, 0
     
     # current_workout is the current workout from the cache
     # source_workout is the workout we are adding to the current workout, i.e. is the source of the exercises
     # we will add the exercises from the source to the current, including the parameters of each exercise
     
+    # first make sure that the source workout does not share any exercises with the current workout
+    if not check_that_workouts_share_no_common_exercises(current_workout, source_workout):
+        return False, 0
+    added_count = 0
     for src_sect in source_workout[WORKOUT_SECTIONS]:
         source_copied = False
         src_sect_name = src_sect['name']
+
         # find the section in the current workout and add the exercises to it
         # if there are no exercises in the source section, we will not add the section to the current workout
         if not src_sect.get('exercises', []):
@@ -1405,6 +1440,9 @@ def _add_workout_to_workout(current_workout, source_workout):
             }
             add_exercises_to_section(src_sect, new_section)
             current_workout[WORKOUT_SECTIONS].append(new_section)
+        added_count += len(src_sect.get('exercises', []))
+
+    return True, added_count
 
             
 def add_exercises_to_section(src_sect, curr_sect):
@@ -1679,6 +1717,17 @@ def save_workout(context=None, workout_id=None):
     else:
         return_to_workout_listing_fn = workouts_listing2
 
+    response = make_response()
+    response.headers['HX-Trigger'] = json.dumps({
+        "eventListChanged": { "target": "body" },
+            "showMessage": { 
+            "target": "body",
+            "value": "workout saved." }
+        })     
+    return response
+
+
+
     delete_from_cache('current_workout')
 
     member_id = get_member_id_from_user_context(context)
@@ -1788,6 +1837,15 @@ def save_program_workout(context=None, workout_id=None):
             current_program_workouts[idx] = workout  # replace the workout in the cached list of program workouts with the newly saved workout
             set_cache_value('current_program_workouts', current_program_workouts)  # update the cache with the modified list of program workouts
             break
+    response = make_response()
+    response.headers['HX-Trigger'] = json.dumps({
+        "eventListChanged": { "target": "body" },
+            "showMessage": { 
+            "target": "body",
+            "value": "workout saved." }
+        })     
+    return response
+
     delete_from_cache('workout_editor_context') # clear the workout editor context from the cache since we are done editing the workout within the program context
     return redirect(url_for('program.builder'))
 
